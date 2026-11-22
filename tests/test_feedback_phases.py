@@ -67,3 +67,32 @@ def test_fractions_with_different_bottoms_are_shown_as_bars():
             assert pictures.for_question(d["picture"])
             seen += 1
     assert seen
+
+
+# --- Phase 5: regrouping -----------------------------------------------------
+def test_the_subtraction_tip_explains_borrowing():
+    tip = curriculum.grade("4").topics["subtraction"].tip
+    assert "borrow" in tip and "10 more" in tip and "adding back" in tip
+
+
+@pytest.mark.parametrize("a, b, borrows", [(515, 416, True), (383, 39, True),
+                                           (686, 375, False), (4000, 1234, True),
+                                           (99, 11, False)])
+def test_borrowing_is_found(a, b, borrows):
+    assert questions._borrows(a, b) is borrows
+
+
+def test_a_subtraction_with_borrowing_gets_the_column_hint():
+    rng = random.Random(9)
+    seen = {True: 0, False: 0}
+    for _ in range(300):
+        d = questions._GENERATORS["subtraction"](rng.randint(1, 4), rng)
+        m = re.search(r"([\d,]+) − ([\d,]+)", d["text"]) or \
+            re.search(r"holds ([\d,]+) .* takes ([\d,]+)", d["text"])
+        if not m or "Zeros" in d["hint"]:
+            continue
+        a, b = (int(x.replace(",", "")) for x in m.groups())
+        need = questions._borrows(a, b)
+        assert ("borrow" in d["hint"] and f"+ {b:,} should make {a:,}" in d["hint"]) == need
+        seen[need] += 1
+    assert seen[True] and seen[False]

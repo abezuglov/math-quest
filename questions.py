@@ -32,8 +32,9 @@ TOPIC_LABELS = {
 TOPIC_TIPS = {
     "addition": "Line up the place values. Add the biggest parts first "
                 "(thousands, hundreds, tens), then the ones.",
-    "subtraction": "Take away one place value at a time: first the hundreds, "
-                   "then the tens, then the ones. Check by adding back.",
+    "subtraction": "Line up the places and start with the ones. If a top digit is "
+                   "smaller than the one below it, borrow: take 1 from the next place "
+                   "to the left and make the top digit 10 more. Check by adding back.",
     "multiplication": "Break a big number into tens and ones, multiply each "
                       "part, then add the two results together.",
     "division": "Division undoes multiplication. Ask yourself: "
@@ -138,6 +139,24 @@ def _p(text, answer, hint, expl, kind="number", choices=None, picture=None, wron
     return dict(text=text, answer=answer, hint=hint, explanation=expl,
                 kind=kind, choices=list(choices or []), picture=picture,
                 wrong=[(Fraction(v), m) for v, m in wrong if v != answer and v >= 0])
+
+
+def _borrows(a, b):
+    """True if a − b needs borrowing in some column (a top digit is smaller)."""
+    while b:
+        if a % 10 < b % 10:
+            return True
+        a, b = a // 10, b // 10
+    return False
+
+
+def _sub_hint(a, b, plain):
+    """The hint for a − b: with borrowing, the column way and the check."""
+    if not _borrows(a, b):
+        return plain
+    return (f"Line up the places: {a:,} on top, {b:,} under it. Where a top digit is "
+            f"smaller, borrow 1 from the next place to the left. Then check by adding "
+            f"back: your answer + {b:,} should make {a:,}.")
 
 
 def _add_back(a, b, ans):
@@ -274,7 +293,8 @@ def _subtraction(t, rng):
         f"How many {item} are left?",
     ])
     return _p(text, a - b,
-              "Take away one place value at a time. You can check by adding back.",
+              _sub_hint(a, b, "Take away one place value at a time. "
+                              "You can check by adding back."),
               f"{_sub_steps(a, b)}. The answer is {a - b:,}.",
               wrong=_add_back(a, b, a - b))
 
