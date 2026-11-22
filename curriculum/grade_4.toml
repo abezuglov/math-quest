@@ -355,6 +355,9 @@ tip      = "0.62 means 62 hundredths, or 62/100. To compare decimals, line up th
   shuffle = false
   hint    = "Write both as hundredths: {a * 100}/100 and {b * 100}/100."
   explain = "{a|dec} {answer} {b|dec}."
+  fact    = "**>** means is greater than, and **<** means is less than: the open side faces the bigger number."
+  picture = ["number_line", "0", "1", "[a, b]", "10"]
+  wrong   = [["'>' if a < b else '<' if a > b else ''", "The sign is backwards. The open side faces the bigger number, {max(a, b)|dec}."]]
 
   [[topic.question]]
   levels  = [2, 3, 4, 5]

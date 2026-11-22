@@ -628,7 +628,8 @@ def _fractions(t, rng):
                   f"Change the fractions so both have {low} as the bottom number.",
                   f"Use {low} as the bottom number: {a}/{b} = {a * low // b}/{low} and "
                   f"{c}/{d} = {c * low // d}/{low}. So {big} is bigger.",
-                  kind="choice", choices=[f"{a}/{b}", f"{c}/{d}"])
+                  kind="choice", choices=[f"{a}/{b}", f"{c}/{d}"],
+                  picture=("bars", [(a, b), (c, d)]))
     # tier 5
     pick = rng.randint(1, 3)
     if pick == 1:

@@ -523,7 +523,8 @@ def coins(values):
 
 def number_line(lo, hi, mark=None, parts=1):
     """A number line from lo to hi with a dot at `mark` (which may be a fraction).
-    `parts` cuts every unit into that many pieces."""
+    `parts` cuts every unit into that many pieces. `mark` may also be a list of
+    numbers: each gets a dot labelled with its value (to compare them)."""
     from fractions import Fraction
     lo, hi, parts = int(lo), int(hi), max(1, int(parts))
     if hi <= lo:
@@ -544,7 +545,15 @@ def number_line(lo, hi, mark=None, parts=1):
                  f"y2='{y + (12 if whole else 6)}' stroke='{INK}' stroke-width='{2 if whole else 1}'/>")
         if whole and (i // parts) % label_every == 0:
             body += _txt(x, y + 32, lo + i // parts, 15)
-    if mark is not None:
+    if isinstance(mark, (list, tuple)):
+        for i, m in enumerate(sorted(set(Fraction(v) for v in mark))):
+            if lo <= m <= hi:
+                x = x0 + float(m - lo) * unit
+                body += (f"<circle cx='{x:.1f}' cy='{y}' r='8' fill='#e2544a' stroke='{INK}' "
+                         f"stroke-width='2'/>")
+                label = format(float(m), "g") if m.denominator != 1 else str(m.numerator)
+                body += _txt(x, y - 18 - 18 * (i % 2), label, 15, color="#d64545")
+    elif mark is not None:
         m = Fraction(mark)
         if lo <= m <= hi:
             x = x0 + float(m - lo) * unit

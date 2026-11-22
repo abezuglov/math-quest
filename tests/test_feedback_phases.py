@@ -1,0 +1,69 @@
+"""Decimals and comparing, regrouping, and the starting level of the youngest
+(phases 4-6 of docs/IMPROVEMENT_PROMPT.md)."""
+import os
+import random
+import re
+import sys
+
+import pytest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import config  # noqa: E402
+import curriculum  # noqa: E402
+import pictures  # noqa: E402
+import questions  # noqa: E402
+from engine import Game  # noqa: E402
+
+
+def _many(topic_id, grade="4", n=400, seed=5, levels=(1, 2, 3, 4, 5)):
+    rng = random.Random(seed)
+    topic = curriculum.grade(grade).topics[topic_id]
+    return [curriculum.generate(topic, rng.choice(levels), rng) for _ in range(n)]
+
+
+# --- Phase 4: decimals and comparing ---------------------------------------
+def test_a_number_line_can_mark_two_numbers_to_compare():
+    svg = pictures.number_line(0, 1, [0.94, 0.36], 10)
+    assert svg.count("<circle") == 2 and ">0.94<" in svg and ">0.36<" in svg
+    assert pictures.number_line(0, 1, [0.5, 0.5], 10).count("<circle") == 1
+    assert pictures.number_line(0, 1, 0.5, 10).count("<circle") == 1   # one point: as before
+
+
+def test_comparing_decimals_shows_a_number_line_and_what_the_signs_mean():
+    asked = [q for q in _many("g4_decimals", levels=(2, 3, 4, 5))
+             if q.text.endswith("Which sign goes in the middle?")]
+    assert asked
+    for q in asked:
+        a, b = (curriculum.Fraction(x) for x in re.findall(r"\d+\.\d+", q.text))
+        assert q.picture[0] == "number_line" and set(q.picture[3]) == {a, b}
+        assert "greater than" in q.fact and "open side" in q.fact
+        if q.answer in "<>":
+            swapped = ">" if q.answer == "<" else "<"
+            assert dict(q.wrong)[swapped].startswith("The sign is backwards")
+        else:
+            assert q.wrong == []
+        assert pictures.for_question(q.picture)
+
+
+def test_picking_the_unsimplified_fraction_says_same_value():
+    asked = [q for q in _many("g4_decimals", levels=(3, 4, 5))
+             if "simplest form" in q.text]
+    assert asked
+    for q in asked:
+        (value, message), = q.wrong
+        assert value in q.choices and value != q.answer and message.startswith("Same value!")
+
+
+def test_fractions_with_different_bottoms_are_shown_as_bars():
+    rng = random.Random(2)
+    seen = 0
+    for _ in range(200):
+        d = questions._GENERATORS["fractions"](4, rng)
+        if d["text"] == "Which fraction is bigger?":
+            kind, fracs = d["picture"]
+            assert kind == "bars" and [f"{a}/{b}" for a, b in fracs] == d["choices"]
+            assert pictures.for_question(d["picture"])
+            seen += 1
+    assert seen
