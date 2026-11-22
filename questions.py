@@ -63,6 +63,7 @@ class Question:
     kind: str = "number"      # "number" | "fraction" | "choice"
     choices: list = field(default_factory=list)
     picture: tuple | None = None   # drawn by pictures.for_question
+    fact: str = ""            # shown with the question, e.g. "1 pound = 16 ounces"
 
 
 # --------------------------------------------------------------------------

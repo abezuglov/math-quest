@@ -215,3 +215,27 @@ def test_generate_uses_the_old_generators_for_4th_grade():
     old = questions.generate("multiplication", 3, random.Random(5))
     assert q.text == old.text and q.answer == old.answer and q.topic == "multiplication"
     assert fmt(q.answer) == fmt(old.answer)
+
+
+@pytest.mark.parametrize("code,topic", [("4", "g4_convert"), ("5", "g5_convert")])
+def test_every_conversion_question_shows_the_unit_fact(code, topic):
+    """A child who does not know 1 lb = 16 oz is told before answering."""
+    t = GRADES[code].topics[topic]
+    rng = random.Random(1)
+    for level in range(1, 6):
+        for tpl in t.for_level(level):
+            if "money" in tpl.text.lower() or "|money" in tpl.text:
+                continue                     # the money word problem converts nothing
+            for _ in range(20):
+                q = cu.build(tpl, t.id, level, rng)
+                assert q.fact.startswith("1 ") and " = " in q.fact, (tpl.where_from, q.fact)
+                assert "{" not in q.fact
+
+
+def test_the_pound_fact_is_exact():
+    t = GRADES["4"].topics["g4_convert"]
+    rng = random.Random(0)
+    facts = {cu.generate(t, 5, rng).fact for _ in range(400)}
+    assert "1 pound = 16 ounces" in facts
+    assert "1 kilogram = 1,000 grams" in facts
+    assert "1 minute = 60 seconds" in facts

@@ -403,13 +403,14 @@ tip      = "0.62 means 62 hundredths, or 62/100. To compare decimals, line up th
 id       = "g4_convert"
 label    = "Measurement conversions"
 standard = "4.MD.A.1-2"
-tip      = "1 foot = 12 inches, 1 yard = 3 feet, 1 kilogram = 1,000 grams, 1 hour = 60 minutes. Bigger unit to smaller: multiply."
+tip      = "1 foot = 12 inches, 1 yard = 3 feet, 1 meter = 100 centimeters, 1 kilogram = 1,000 grams, 1 pound = 16 ounces, 1 hour = 60 minutes. Bigger unit to smaller: multiply."
 
   [[topic.question]]
-  vars    = { pairs = "[['feet', 'inches', 12], ['yards', 'feet', 3], ['hours', 'minutes', 60], ['meters', 'centimeters', 100], ['kilograms', 'grams', 1000], ['kilometers', 'meters', 1000], ['pounds', 'ounces', 16], ['minutes', 'seconds', 60]]", p = "choice(pairs[:4] if L == 1 else pairs)", a = "randint(1, [5, 9, 12, 20, 50][L - 1])" }
+  vars    = { pairs = "[['feet', 'inches', 12, 'foot'], ['yards', 'feet', 3, 'yard'], ['hours', 'minutes', 60, 'hour'], ['meters', 'centimeters', 100, 'meter'], ['kilograms', 'grams', 1000, 'kilogram'], ['kilometers', 'meters', 1000, 'kilometer'], ['pounds', 'ounces', 16, 'pound'], ['minutes', 'seconds', 60, 'minute']]", p = "choice(pairs[:4] if L == 1 else pairs)", a = "randint(1, [5, 9, 12, 20, 50][L - 1])" }
   text    = "{a} {p[0]} = ? {p[1]}"
   answer  = "a * p[2]"
-  hint    = "1 of {p[0]} is {p[2]} {p[1]}. Multiply."
+  hint    = "1 {p[3]} is {p[2]} {p[1]}. Multiply."
+  fact    = "1 {p[3]} = {p[2]} {p[1]}"
   explain = "{a} × {p[2]} = {answer} {p[1]}."
 
   [[topic.question]]
@@ -418,6 +419,7 @@ tip      = "1 foot = 12 inches, 1 yard = 3 feet, 1 kilogram = 1,000 grams, 1 hou
   text    = "{who} is {a} feet {b} inches tall. How many inches is that?"
   answer  = "12 * a + b"
   hint    = "{a} feet is {12 * a} inches. Then add {b}."
+  fact    = "1 foot = 12 inches"
   explain = "{a} × 12 = {12 * a}, and {12 * a} + {b} = {answer} inches."
 
   [[topic.question]]
@@ -426,14 +428,16 @@ tip      = "1 foot = 12 inches, 1 yard = 3 feet, 1 kilogram = 1,000 grams, 1 hou
   text    = "{a} {'hour' if a == 1 else 'hours'} {b} minutes = ? minutes"
   answer  = "60 * a + b"
   hint    = "Each hour is 60 minutes."
+  fact    = "1 hour = 60 minutes"
   explain = "{a} × 60 = {60 * a}, and {60 * a} + {b} = {answer} minutes."
 
   [[topic.question]]
   levels  = [3, 4, 5]
-  vars    = { pairs = "[['feet', 'inches', 12], ['yards', 'feet', 3], ['hours', 'minutes', 60], ['meters', 'centimeters', 100], ['kilograms', 'grams', 1000], ['kilometers', 'meters', 1000], ['pounds', 'ounces', 16]]", p = "choice(pairs)", a = "randint(2, 12)" }
+  vars    = { pairs = "[['feet', 'inches', 12, 'foot'], ['yards', 'feet', 3, 'yard'], ['hours', 'minutes', 60, 'hour'], ['meters', 'centimeters', 100, 'meter'], ['kilograms', 'grams', 1000, 'kilogram'], ['kilometers', 'meters', 1000, 'kilometer'], ['pounds', 'ounces', 16, 'pound']]", p = "choice(pairs)", a = "randint(2, 12)" }
   text    = "{a * p[2]} {p[1]} = ? {p[0]}"
   answer  = "a"
   hint    = "How many groups of {p[2]} {p[1]} are in {a * p[2]}?"
+  fact    = "1 {p[3]} = {p[2]} {p[1]}"
   explain = "{a * p[2]} ÷ {p[2]} = {answer} {p[0]}."
 
   [[topic.question]]
@@ -442,6 +446,7 @@ tip      = "1 foot = 12 inches, 1 yard = 3 feet, 1 kilogram = 1,000 grams, 1 hou
   text    = "A rope is {a} meters and {b} centimeters long. How many centimeters is that?"
   answer  = "100 * a + b"
   hint    = "Each meter is 100 centimeters."
+  fact    = "1 meter = 100 centimeters"
   explain = "{a} × 100 + {b} = {answer} cm."
 
   [[topic.question]]
@@ -450,6 +455,7 @@ tip      = "1 foot = 12 inches, 1 yard = 3 feet, 1 kilogram = 1,000 grams, 1 hou
   text    = "A race is {a} kilometers long. {who} has run {b} meters. How many meters are left?"
   answer  = "1000 * a - b"
   hint    = "{a} km is {1000 * a} m."
+  fact    = "1 kilometer = 1,000 meters"
   explain = "{1000 * a} − {b} = {answer} meters."
 
   [[topic.question]]

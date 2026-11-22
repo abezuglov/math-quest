@@ -62,6 +62,7 @@ enabled  = true              # teacher switch (default true)
   choices = ["'<'", "'>'", "'='"]      # choice kind only: expressions; the answer must be one of them
   shuffle = false            # keep the choice order (use for < > = and Yes/No)
   picture = ["array", "1", "a"]        # optional: a drawing (see Pictures)
+  fact    = "1 foot = 12 inches"    # optional: a fact shown with the question
 ```
 
 ### Regions
@@ -120,7 +121,11 @@ right answers in a row and down after two misses.
   `3 / 4` is three quarters, not 0.75); `"decimal"` shows the answer as a
   decimal (`0.75`); `"choice"` shows buttons and the answer must equal one of
   the `choices` exactly.
-- `text`, `hint` and `explain` are templates: anything in `{braces}` is an
+- `fact` is an optional line shown under the question **before** the child
+  answers, as "📏 Remember: 1 pound = 16 ounces". Use it when the question
+  practices a skill (like multiplying) but needs a fact a child may not know
+  yet (how many ounces are in a pound). The `hint` only appears after a miss.
+- `text`, `hint`, `explain` and `fact` are templates: anything in `{braces}` is an
   expression and is replaced by its value. `{answer}` works in `explain`.
   Add a **style** after `|`:
 

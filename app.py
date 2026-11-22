@@ -48,6 +48,8 @@ CSS = """
 .cert .big {font-size:2rem; font-weight:800;}
 .cert .std {font-size:.85rem; opacity:.8; margin-top:6px;}
 .question.big {font-size:2.1rem; line-height:1.35;}
+.question .fact {font-size:1rem; font-weight:400; opacity:.85; margin-top:8px;}
+.question.big .fact {font-size:1.3rem;}
 .st-key-big_choices button {min-height:3.6rem;}
 .st-key-big_choices button p {font-size:1.6rem !important; font-weight:700;}
 .st-key-big_answer input {font-size:1.7rem !important;}
@@ -468,10 +470,13 @@ def question_screen(g):
             note(f"🦉 <b>{story.SAGE_NAME} whispers:</b> {esc(fb.sage_tip)}")
 
     big = young(g)
-    st.markdown(f"<div class='question{' big' if big else ''}'>{esc(q.text)}</div>",
+    fact = f"<div class='fact'>📏 Remember: {esc(q.fact)}</div>" if q.fact else ""
+    st.markdown(f"<div class='question{' big' if big else ''}'>{esc(q.text)}{fact}</div>",
                 unsafe_allow_html=True)
     if g.grade in getattr(config, "READ_ALOUD_GRADES", []):
         words = curriculum.spoken(q.text, q.choices if q.kind == "choice" else None)
+        if q.fact:
+            words = f"{words} Remember: {curriculum.spoken(q.fact)}"
         if enc["attempt"] == 1 and fb is not None:
             words = f"Not quite. Hint: {curriculum.spoken(q.hint)} Try again. {words}"
         auto = st.session_state.get(f"auto_read_{g.grade}", auto_read_default(g.grade))

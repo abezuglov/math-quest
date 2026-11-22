@@ -416,6 +416,7 @@ class Template:
     shuffle: bool = True
     picture: list | None = None     # ["array", "rows_expr", "cols_expr"]
     generator: str | None = None    # use a hand-written Python generator instead
+    fact: str = ""                  # a fact shown with the question ("1 foot = 12 inches")
 
 
 @dataclass
@@ -448,7 +449,7 @@ class Grade:
 
 
 _TEMPLATE_KEYS = {"levels", "weight", "kind", "vars", "where", "text", "answer",
-                  "hint", "explain", "choices", "shuffle", "picture", "generator"}
+                  "hint", "explain", "choices", "shuffle", "picture", "generator", "fact"}
 
 
 def _template(raw: dict, where_from: str) -> Template:
@@ -480,7 +481,7 @@ def _template(raw: dict, where_from: str) -> Template:
                     dict(raw.get("vars", {})), raw.get("where"), raw["text"],
                     str(raw["answer"]), raw["hint"], raw["explain"],
                     raw.get("choices"), bool(raw.get("shuffle", True)),
-                    raw.get("picture"))
+                    raw.get("picture"), fact=raw.get("fact", ""))
 
 
 _TOPIC_KEYS = {"id", "label", "standard", "tip", "enabled", "question"}
@@ -654,7 +655,8 @@ def build(tpl: Template, topic_id: str, level: int, rng: random.Random) -> Quest
                         answer=answer,
                         hint=render(tpl.hint, env, funcs),
                         explanation=render(tpl.explain, env, funcs),
-                        kind=tpl.kind, choices=choices, picture=picture)
+                        kind=tpl.kind, choices=choices, picture=picture,
+                        fact=render(tpl.fact, env, funcs) if tpl.fact else "")
     except CurriculumError as e:
         raise CurriculumError(f"{tpl.where_from}: {e}") from None
     except _CONTENT_ERRORS as e:
@@ -722,7 +724,7 @@ def check_template(tpl: Template, topic_id: str, samples: int = 60, seed: int = 
             except CurriculumError as e:
                 return problems + [str(e)]
             where = f"{tpl.where_from}, level {level}: {q.text!r}"
-            for text in (q.text, q.hint, q.explanation):
+            for text in (q.text, q.hint, q.explanation, q.fact):
                 if "{" in text or "}" in text:
                     problems.append(f"{where}: leftover brace in {text!r}")
             if q.kind == "choice":

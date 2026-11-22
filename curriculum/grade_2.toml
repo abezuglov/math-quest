@@ -637,6 +637,7 @@ tip      = "Inches and feet, centimeters and meters. 12 inches make a foot, 100 
   text    = "A rope is {f} {'foot' if f == 1 else 'feet'} long. How many inches is that?"
   answer  = "12 * f"
   hint    = "Each foot is 12 inches."
+  fact    = "1 foot = 12 inches"
   explain = "{f} × 12 = {answer} inches."
 
   [[topic.question]]
@@ -645,6 +646,7 @@ tip      = "Inches and feet, centimeters and meters. 12 inches make a foot, 100 
   text    = "A string is {a} cm. How many more cm to make 1 meter?"
   answer  = "100 - a"
   hint    = "1 meter is 100 cm. Count up from {a} to 100."
+  fact    = "1 meter = 100 centimeters"
   explain = "{a} + {answer} = 100 cm."
 
 [[topic]]
