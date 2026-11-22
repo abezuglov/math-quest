@@ -84,6 +84,12 @@ def esc(text):
     return html.escape(str(text))
 
 
+def rich(text):
+    """Question text as HTML: escaped, with **bold** and line breaks (FORMAT.md)."""
+    out = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", esc(text))
+    return out.replace("\n", "<br>")
+
+
 def read_aloud(text, key, auto):
     """A 🔊 button that reads `text` with the browser's own voice
     (speechSynthesis). With auto=True it also reads it once by itself when the
@@ -471,8 +477,9 @@ def question_screen(g):
 
     fb = g.feedback
     if enc["attempt"] == 1 and fb is not None:
-        note(f"🤔 <b>{esc(fb.your_answer)}</b> is not quite right. "
-             f"<br>💡 <b>Hint:</b> {esc(q.hint)}<br>Try once more for half the XP.")
+        miss = esc(fb.slip) if fb.slip else \
+            f"<b>{esc(fb.your_answer)}</b> is not quite right."
+        note(f"🤔 {miss}<br>💡 <b>Hint:</b> {esc(q.hint)}<br>Try once more for half the XP.")
         if fb.sage_tip:
             note(f"🦉 <b>{story.SAGE_NAME} whispers:</b> {esc(fb.sage_tip)}")
     elif enc["attempt"] == 1:              # after a reload: the second try goes on
@@ -481,14 +488,15 @@ def question_screen(g):
 
     big = young(g)
     fact = f"<div class='fact'>📏 Remember: {esc(q.fact)}</div>" if q.fact else ""
-    st.markdown(f"<div class='question{' big' if big else ''}'>{esc(q.text)}{fact}</div>",
+    st.markdown(f"<div class='question{' big' if big else ''}'>{rich(q.text)}{fact}</div>",
                 unsafe_allow_html=True)
     if g.grade in getattr(config, "READ_ALOUD_GRADES", []):
         words = curriculum.spoken(q.text, q.choices if q.kind == "choice" else None)
         if q.fact:
             words = f"{words} Remember: {curriculum.spoken(q.fact)}"
         if enc["attempt"] == 1 and fb is not None:
-            words = f"Not quite. Hint: {curriculum.spoken(q.hint)} Try again. {words}"
+            miss = curriculum.spoken(fb.slip) if fb.slip else "Not quite."
+            words = f"{miss} Hint: {curriculum.spoken(q.hint)} Try again. {words}"
         elif enc["attempt"] == 1:
             words = f"Welcome back! Hint: {curriculum.spoken(q.hint)} {words}"
         auto = st.session_state.get(f"auto_read_{g.grade}", auto_read_default(g.grade))
@@ -624,6 +632,8 @@ def feedback_screen(g):
             st.error(f"💥 {words}  −{fb.damage} health")
         else:
             st.error("❌ Not this time.")
+        if fb.slip:
+            note(f"🤔 {esc(fb.slip)}")
         tried = "You tried" if fb.is_task else "You answered"
         note(f"{tried} <b>{esc(fb.your_answer)}</b>. "
              f"The right answer is <b>{esc(fb.answer_text)}</b>.<br>"

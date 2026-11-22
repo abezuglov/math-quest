@@ -173,6 +173,13 @@ def _encounter_weight(regions) -> int:
 _FULL_WEIGHT = _encounter_weight(story.REGIONS)
 
 
+def _slip(q, value, correct):
+    """The message for a known wrong answer (a template's wrong = [...]), or ""."""
+    if correct:
+        return ""
+    return next((m for w, m in getattr(q, "wrong", ()) if w == value), "")
+
+
 def _hits(spec):
     """How many right answers beat this encounter's monster (0: no monster)."""
     if spec["kind"] == "fight":
@@ -201,6 +208,7 @@ class Feedback:
     bonus: int = 0
     heal: int = 0
     retry: bool = False           # riddle: gets a hint and a second try
+    slip: str = ""                # a known wrong answer's own message (wrong = [...])
     encounter_over: bool = False
     defeated: bool = False        # player ran out of HP
     tier_change: int = 0
@@ -552,7 +560,8 @@ class Game:
         first = enc["attempt"] == 0
         old_rank = self.rank
         fb = Feedback(correct=correct, topic=q.topic, answer_text=show_answer(q),
-                      your_answer=show_answer(q, value), explanation=q.explanation)
+                      your_answer=show_answer(q, value), explanation=q.explanation,
+                      slip=_slip(q, value, correct))
         if fight or first:
             fb.tier_change, sage = self._record(q.topic, correct)
             if sage:
@@ -614,7 +623,8 @@ class Game:
         enc = self.enc
         old_rank = self.rank
         fb = Feedback(correct=correct, topic=q.topic, answer_text=show_answer(q),
-                      your_answer=show_answer(q, value), explanation=q.explanation)
+                      your_answer=show_answer(q, value), explanation=q.explanation,
+                      slip=_slip(q, value, correct))
         fb.tier_change, sage = self._record(q.topic, correct)
         if sage:
             fb.sage_tip = self.tip(q.topic)

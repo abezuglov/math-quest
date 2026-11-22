@@ -239,3 +239,66 @@ def test_the_pound_fact_is_exact():
     assert "1 pound = 16 ounces" in facts
     assert "1 kilogram = 1,000 grams" in facts
     assert "1 minute = 60 seconds" in facts
+
+
+# --------------------------------------------------------------------------
+# Known wrong answers (wrong = [...])
+# --------------------------------------------------------------------------
+def _one_template(tmp_path, extra, kind=""):
+    regions = "".join(
+        f'[[region]]\nkey="{k}"\nname="{k}"\ngem="g"\ntopics=["g2_a"]\n'
+        + ('mix=true\nfinal=true\n' if k == "peak" else "")
+        for k in cu.REGION_KEYS)
+    text = (f'grade="2"\n{regions}[[topic]]\nid="g2_a"\nlabel="A"\ntip="t"\n'
+            f'[[topic.question]]\n{kind}vars={{a="randint(1,9)", b="randint(1,9)"}}\n'
+            'text="{a} + {b} = ?"\nanswer="a + b"\nhint="h"\nexplain="{answer}"\n' + extra)
+    path = tmp_path / "grade_2.toml"
+    path.write_text(text, encoding="utf-8")
+    return cu.load_grade(path).topics["g2_a"].templates[0]
+
+
+def test_a_wrong_answer_gets_its_own_message(tmp_path):
+    tpl = _one_template(tmp_path, 'wrong=[["a * b", "{a} × {b} is times. Add!"]]\n')
+    q = cu.build(tpl, "g2_a", 1, random.Random(1))
+    a, b = (int(x) for x in q.text.replace(" = ?", "").split(" + "))
+    assert q.wrong == [(Fraction(a * b), f"{a} × {b} is times. Add!")]
+    assert not cu.check_template(tpl, "g2_a", 30) or all(
+        "right answer" in p for p in cu.check_template(tpl, "g2_a", 30))   # 2 × 2 = 2 + 2
+
+
+def test_a_wrong_answer_that_is_right_is_a_problem(tmp_path):
+    tpl = _one_template(tmp_path, 'wrong=[["b + a", "Not that."]]\n')
+    problems = cu.check_template(tpl, "g2_a", 5)
+    assert problems and "is the right answer" in problems[0]
+
+
+@pytest.mark.parametrize("wrong", ['wrong="a"', 'wrong=[["a"]]', 'wrong=[["a", ""]]',
+                                   'wrong=[[1, "x"]]'])
+def test_a_badly_written_wrong_list_is_refused(tmp_path, wrong):
+    with pytest.raises(CurriculumError, match="wrong"):
+        _one_template(tmp_path, wrong + "\n")
+
+
+def test_a_wrong_answer_must_be_a_number_in_a_number_question(tmp_path):
+    tpl = _one_template(tmp_path, 'wrong=[["\'ten\'", "x"]]\n')
+    assert "not a number" in cu.check_template(tpl, "g2_a", 3)[0]
+
+
+def test_place_value_division_names_the_step_the_child_did():
+    rng = random.Random(7)
+    topic = GRADES["4"].topics["g4_div_place"]
+    seen = set()
+    for _ in range(400):
+        q = cu.generate(topic, rng.choice([1, 2, 3]), rng)
+        if "☐" not in q.text:
+            continue
+        assert q.text.endswith("**What number goes in the box?**"), q.text
+        assert q.wrong and all(v != q.answer for v, _ in q.wrong)
+        assert any("whole answer" in m for _, m in q.wrong)
+        seen.add(q.tier)
+    assert 1 in seen and 2 in seen       # a small step at levels 1 and 2 too
+
+
+def test_the_box_is_read_as_box():
+    assert cu.spoken("855 = 500 + 350 + ☐\n**What number goes in the box?**") == \
+        "855 equals 500 plus 350 plus box What number goes in the box?"

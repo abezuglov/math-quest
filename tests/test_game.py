@@ -529,3 +529,28 @@ def test_pictures_are_valid_svg():
         for w in range(1, 13):
             ok(pictures.rect_fig(l, w, f"{l} m", f"{w} m", True))
             ok(pictures.garden_fig(l, w, 12))
+
+
+def test_a_known_wrong_answer_shows_its_own_message():
+    import curriculum
+    from questions import Question
+    from fractions import Fraction
+    g = Game("Kit", "4", seed=1)
+    g.choose_region(0)
+    g.start_region()
+    while g.phase != "question" or g.enc["kind"] != "riddle":
+        if g.phase == "feedback":
+            g.advance()
+        elif g.phase == "task":
+            g.leave_region(); g.choose_region(0); g.start_region()
+        else:
+            q = g.question
+            g.submit(q.choices[q.choices.index(str(q.answer))] if q.kind == "choice"
+                     else curriculum.show_answer(q))
+    g.question = Question(topic=g.question.topic, tier=2, text="891 = 600 + 270 + ☐",
+                          answer=Fraction(21), hint="h", explanation="e",
+                          wrong=[(Fraction(297), "297 is the whole answer.")])
+    g.submit("297")
+    assert g.feedback.slip == "297 is the whole answer." and g.phase == "question"
+    g.submit("22")
+    assert g.feedback.slip == ""          # any other miss: the plain message

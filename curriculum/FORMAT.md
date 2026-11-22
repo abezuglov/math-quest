@@ -63,6 +63,7 @@ enabled  = true              # teacher switch (default true)
   shuffle = false            # keep the choice order (use for < > = and Yes/No)
   picture = ["array", "1", "a"]        # optional: a drawing (see Pictures)
   fact    = "1 foot = 12 inches"    # optional: a fact shown with the question
+  wrong   = [["a - b", "The number grows: add."]]   # optional: known slips and their message
 ```
 
 ### Regions
@@ -125,8 +126,18 @@ right answers in a row and down after two misses.
   answers, as "📏 Remember: 1 pound = 16 ounces". Use it when the question
   practices a skill (like multiplying) but needs a fact a child may not know
   yet (how many ounces are in a pound). The `hint` only appears after a miss.
-- `text`, `hint`, `explain` and `fact` are templates: anything in `{braces}` is an
-  expression and is replaced by its value. `{answer}` works in `explain`.
+- `wrong` is an optional list of `[expression, message]` pairs: wrong answers
+  you expect, each with its own feedback. When the child's answer equals the
+  expression, the game shows the message instead of a plain "not quite" (in a
+  riddle, the hint and the second try follow as usual). See worked example 4.
+  The checker refuses a `wrong` answer that equals the right answer, so add a
+  `where` if the two can ever be the same. In a `choice` question the
+  expression is compared with the buttons, so write it like a choice.
+- In `text`, `**two stars**` around words make them **bold**, `\n` starts a new
+  line, and `☐` is a box for the number to find (read aloud as "box").
+- `text`, `hint`, `explain`, `fact` and the `wrong` messages are templates:
+  anything in `{braces}` is an expression and is replaced by its value.
+  `{answer}` works in `explain`.
   Add a **style** after `|`:
 
   | Style | Example | Shows |
@@ -234,6 +245,28 @@ tip      = "Look at the tens first. More tens means a bigger number."
   hint    = "Which number has more tens?"
   explain = "{a} {answer} {b}."
 ```
+
+**4. Known wrong answers (4th grade, dividing with place value)**
+
+Children often answer the whole division (297) when the question asks for one
+missing part (21). `wrong` names that step in the feedback:
+
+```toml
+  [[topic.question]]
+  vars    = { d = "randint(3, 9)", q = "randint(100 // d + 1, 999 // d)", n = "d * q", A = "100 * d * (q // 100)", B = "10 * d * (q // 10 % 10)", C = "d * (q % 10)", shown = "str(A) + ' + ' + str(B)" }
+  where   = "q % 10 != 0 and q // 10 % 10 != 0 and q != C"
+  text    = "Split {n} into parts that {d} divides evenly.\n{n} = {shown} + ☐\n**What number goes in the box?**"
+  answer  = "C"
+  hint    = "Add the parts you already have, then take that away from {n}."
+  explain = "{n} − {A + B} = {answer}."
+  wrong   = [["q", "{q} is the whole answer to {n} ÷ {d}. The box is just the part that is missing."],
+             ["A + B", "{A + B} is the parts you already have, added up. The box is what is still missing."]]
+```
+
+For 891 ÷ 3 this asks `891 = 600 + 270 + ☐`. A child who types 297 reads
+"297 is the whole answer to 891 ÷ 3…"; any other wrong answer gets the usual
+feedback. `where = "... q != C"` keeps a "wrong" answer from ever being the
+right one.
 
 ## Pictures
 

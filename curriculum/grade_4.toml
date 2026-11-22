@@ -378,6 +378,7 @@ tip      = "0.62 means 62 hundredths, or 62/100. To compare decimals, line up th
   answer  = "k / 100"
   choices = ["k / 100", "str(k) + '/100'", "str(k // gcd(k, 100)) + '/100'"]
   hint    = "{k / 100|dec} = {k}/100. Then divide top and bottom by {gcd(k, 100)}."
+  wrong   = [["str(k) + '/100'", "Same value! {k}/100 is not in simplest form yet: divide top and bottom by {gcd(k, 100)}."]]
   explain = "{k}/100 = {answer}."
 
   [[topic.question]]
@@ -420,6 +421,7 @@ tip      = "1 foot = 12 inches, 1 yard = 3 feet, 1 meter = 100 centimeters, 1 ki
   answer  = "12 * a + b"
   hint    = "{a} feet is {12 * a} inches. Then add {b}."
   fact    = "1 foot = 12 inches"
+  wrong   = [["a * b", "{a} feet {b} inches is not {a} × {b}. Each foot is 12 inches."], ["a + b", "{a} feet {b} inches is not {a} + {b} inches. Each foot is 12 inches."]]
   explain = "{a} × 12 = {12 * a}, and {12 * a} + {b} = {answer} inches."
 
   [[topic.question]]
@@ -429,6 +431,7 @@ tip      = "1 foot = 12 inches, 1 yard = 3 feet, 1 meter = 100 centimeters, 1 ki
   answer  = "60 * a + b"
   hint    = "Each hour is 60 minutes."
   fact    = "1 hour = 60 minutes"
+  wrong   = [["a * b", "{a} {'hour' if a == 1 else 'hours'} {b} minutes is not {a} × {b}. Each hour is 60 minutes."], ["100 * a + b", "An hour is 60 minutes, not 100."]]
   explain = "{a} × 60 = {60 * a}, and {60 * a} + {b} = {answer} minutes."
 
   [[topic.question]]
@@ -723,15 +726,29 @@ tip      = "Write the number in expanded form (hundreds + tens + ones). Share th
   hint    = "{p} is {p // pl} {unit[:-1] if p // pl == 1 else unit}. Share {'it' if p // pl == 1 else 'them'} among {d} groups."
   explain = "{p // pl} {unit} ÷ {d} = {p // pl // d} {unit[:-1] if p // pl // d == 1 else unit}, so {p} ÷ {d} = {answer}."
 
+  # --- One part given, find the other part (a small step before trading) ----
+  [[topic.question]]
+  levels  = [1, 2]
+  weight  = 2
+  vars    = { d = "randint(2, 4) if L == 1 else randint(3, 6)", q = "randint(11, 99 // d)", n = "d * q", B = "10 * d * (q // 10)", C = "n - B" }
+  where   = "q % 10 != 0 and q != C"
+  text    = "To work out {n} ÷ {d}, split {n} into two parts that {d} divides evenly.\n{n} = {B} + ☐\n**What number goes in the box?**"
+  answer  = "C"
+  hint    = "Take the part you have away from {n}: {n} − {B}."
+  explain = "{n} − {B} = {answer}. Then {B} ÷ {d} = {B // d} and {answer} ÷ {d} = {C // d}, so {n} ÷ {d} = {q}."
+  picture = ["place_chart", "n"]
+  wrong   = [["q", "{q} is the whole answer to {n} ÷ {d}. The box is just the part that is missing from {n} = {B} + ☐."]]
+
   # --- Expanded notation with trading: parts that the divisor shares -------
   [[topic.question]]
   levels  = [2, 3, 4]
   vars    = { d = "randint(2, 5) if L == 2 else randint(3, 9)", q = "randint(100 // d + 1, 999 // d)", n = "d * q", A = "100 * d * (q // 100)", B = "10 * d * (q // 10 % 10)", C = "d * (q % 10)", shown = "(str(A) + ' + ' if A else '') + str(B)", quots = "(str(A // d) + ' + ' if A else '') + str(B // d)", who = "name()" }
-  where   = "q % 10 != 0 and q // 10 % 10 != 0 and (B >= 100 or C >= 10)"
-  text    = "{who} divides {n} by {d} with expanded notation, breaking {n} into parts that {d} divides evenly: {n} = {shown} + ?. What is the missing part?"
+  where   = "q % 10 != 0 and q // 10 % 10 != 0 and (B >= 100 or C >= 10) and q != C"
+  text    = "{who} splits {n} into parts that {d} divides evenly, to work out {n} ÷ {d}.\n{n} = {shown} + ☐\n**What number goes in the box?**"
   answer  = "C"
   hint    = "Add the parts you already have, then take that away from {n}."
   explain = "{n} − {A + B} = {answer}. Each part ÷ {d}: {quots} + {C // d} = {q}, so {n} ÷ {d} = {q}."
+  wrong   = [["q", "{q} is the whole answer to {n} ÷ {d}. The box is just the part that is missing from {n} = {shown} + ☐."], ["A + B", "{A + B} is the parts you already have, added up. The box is what is still missing to make {n}."]]
 
   [[topic.question]]
   levels  = [2, 3, 4, 5]

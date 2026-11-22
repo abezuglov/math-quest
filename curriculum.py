@@ -417,6 +417,7 @@ class Template:
     picture: list | None = None     # ["array", "rows_expr", "cols_expr"]
     generator: str | None = None    # use a hand-written Python generator instead
     fact: str = ""                  # a fact shown with the question ("1 foot = 12 inches")
+    wrong: list = field(default_factory=list)   # [[expr, message], ...]: known slips
 
 
 @dataclass
@@ -449,7 +450,8 @@ class Grade:
 
 
 _TEMPLATE_KEYS = {"levels", "weight", "kind", "vars", "where", "text", "answer",
-                  "hint", "explain", "choices", "shuffle", "picture", "generator", "fact"}
+                  "hint", "explain", "choices", "shuffle", "picture", "generator", "fact",
+                  "wrong"}
 
 
 def _template(raw: dict, where_from: str) -> Template:
@@ -477,11 +479,17 @@ def _template(raw: dict, where_from: str) -> Template:
             raise CurriculumError(f"{where_from}: missing {key!r}")
     if kind == "choice" and not raw.get("choices"):
         raise CurriculumError(f"{where_from}: a choice question needs 'choices'")
+    wrong = raw.get("wrong", [])
+    if not isinstance(wrong, list) or not all(
+            isinstance(w, list) and len(w) == 2 and all(isinstance(x, str) and x for x in w)
+            for w in wrong):
+        raise CurriculumError(f"{where_from}: wrong must be a list of "
+                              f"[\"expression\", \"message\"] pairs")
     return Template(where_from, tuple(levels), float(raw.get("weight", 1)), kind,
                     dict(raw.get("vars", {})), raw.get("where"), raw["text"],
                     str(raw["answer"]), raw["hint"], raw["explain"],
                     raw.get("choices"), bool(raw.get("shuffle", True)),
-                    raw.get("picture"), fact=raw.get("fact", ""))
+                    raw.get("picture"), fact=raw.get("fact", ""), wrong=wrong)
 
 
 _TOPIC_KEYS = {"id", "label", "standard", "tip", "enabled", "question"}
@@ -650,13 +658,24 @@ def build(tpl: Template, topic_id: str, level: int, rng: random.Random) -> Quest
         if tpl.picture:
             picture = (tpl.picture[0],
                        *(evaluate(p, env, funcs=funcs) for p in tpl.picture[1:]))
+        wrong = []
+        for expr, message in tpl.wrong:
+            value = evaluate(expr, env, funcs=funcs)
+            if tpl.kind == "choice":
+                value = _show(value)
+            elif not _is_num(value):
+                raise CurriculumError(f"wrong answer {expr!r} is not a number")
+            else:
+                value = Fraction(value)
+            wrong.append((value, render(message, env, funcs)))
         return Question(topic=topic_id, tier=level,
                         text=render(tpl.text, env, funcs),
                         answer=answer,
                         hint=render(tpl.hint, env, funcs),
                         explanation=render(tpl.explain, env, funcs),
                         kind=tpl.kind, choices=choices, picture=picture,
-                        fact=render(tpl.fact, env, funcs) if tpl.fact else "")
+                        fact=render(tpl.fact, env, funcs) if tpl.fact else "",
+                        wrong=wrong)
     except CurriculumError as e:
         raise CurriculumError(f"{tpl.where_from}: {e}") from None
     except _CONTENT_ERRORS as e:
@@ -682,7 +701,7 @@ def show_answer(q: Question, value=None) -> str:
 
 _SPOKEN_SIGNS = [("−", " minus "), ("+", " plus "), ("×", " times "), ("÷", " divided by "),
                  ("=", " equals "), ("<", " is less than "), (">", " is greater than "),
-                 ("¢", " cents")]
+                 ("¢", " cents"), ("☐", " box "), ("**", "")]
 _SIGN_CHOICES = {"<": "less than", ">": "greater than", "=": "equal"}
 
 
@@ -724,9 +743,13 @@ def check_template(tpl: Template, topic_id: str, samples: int = 60, seed: int = 
             except CurriculumError as e:
                 return problems + [str(e)]
             where = f"{tpl.where_from}, level {level}: {q.text!r}"
-            for text in (q.text, q.hint, q.explanation, q.fact):
+            for text in (q.text, q.hint, q.explanation, q.fact, *(m for _, m in q.wrong)):
                 if "{" in text or "}" in text:
                     problems.append(f"{where}: leftover brace in {text!r}")
+            for value, message in q.wrong:
+                if value == q.answer:
+                    problems.append(f"{where}: the 'wrong' answer {fmt(value)} is the right "
+                                    f"answer (its message: {message!r})")
             if q.kind == "choice":
                 if q.choices.count(q.answer) != 1:
                     problems.append(f"{where}: answer {q.answer!r} must be exactly one of {q.choices}")

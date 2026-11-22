@@ -64,6 +64,7 @@ class Question:
     choices: list = field(default_factory=list)
     picture: tuple | None = None   # drawn by pictures.for_question
     fact: str = ""            # shown with the question, e.g. "1 pound = 16 ounces"
+    wrong: list = field(default_factory=list)   # [(a known wrong answer, its message)]
 
 
 # --------------------------------------------------------------------------
@@ -133,9 +134,17 @@ def fmt(value) -> str:
 # --------------------------------------------------------------------------
 # Helpers
 # --------------------------------------------------------------------------
-def _p(text, answer, hint, expl, kind="number", choices=None, picture=None):
+def _p(text, answer, hint, expl, kind="number", choices=None, picture=None, wrong=()):
     return dict(text=text, answer=answer, hint=hint, explanation=expl,
-                kind=kind, choices=list(choices or []), picture=picture)
+                kind=kind, choices=list(choices or []), picture=picture,
+                wrong=[(Fraction(v), m) for v, m in wrong if v != answer and v >= 0])
+
+
+def _add_back(a, b, ans):
+    """Off by 10 or 100 in a subtraction (a borrowing slip): check by adding back."""
+    return [(v, f"Check by adding back: {v:,} + {b:,} = {v + b:,}, not {a:,}. "
+                f"Did you regroup in every place?")
+            for v in (ans + 10, ans - 10, ans + 100, ans - 100)]
 
 
 def _place_parts(n):
@@ -220,14 +229,15 @@ def _addition(t, rng):
                               5: (10000, 50000, 1000, 9999)}[t]
     a, b = rng.randint(lo_a, hi_a), rng.randint(lo_b, hi_b)
     item = rng.choice(ITEMS)
-    text = rng.choice([
-        f"What is {a:,} + {b:,}?",
-        f"A trader has {a:,} {item} and gets {b:,} more. "
-        f"How many {item} does the trader have now?",
-    ])
+    story = rng.choice([False, True])      # (same dice as before)
+    text = (f"A trader has {a:,} {item} and gets {b:,} more. "
+            f"How many {item} does the trader have now?" if story
+            else f"What is {a:,} + {b:,}?")
     return _p(text, a + b,
               "Add the biggest place values first, then the smaller ones.",
-              f"{_add_steps(a, b)}. The answer is {a + b:,}.")
+              f"{_add_steps(a, b)}. The answer is {a + b:,}.",
+              wrong=[(abs(a - b), "The trader gets more, so the number grows: add.")]
+              if story else [])
 
 
 def _subtraction(t, rng):
@@ -265,7 +275,8 @@ def _subtraction(t, rng):
     ])
     return _p(text, a - b,
               "Take away one place value at a time. You can check by adding back.",
-              f"{_sub_steps(a, b)}. The answer is {a - b:,}.")
+              f"{_sub_steps(a, b)}. The answer is {a - b:,}.",
+              wrong=_add_back(a, b, a - b))
 
 
 def _across_zeros(a, b, rng):
@@ -286,7 +297,8 @@ def _across_zeros(a, b, rng):
               f"{r:,} instead, then add back what you took too much.",
               f"{b:,} is {back:,} less than {r:,}. {a:,} − {r:,} = {a - r:,}, then "
               f"add back {back:,}: {a - r:,} + {back:,} = {ans:,}. "
-              f"Check: {ans:,} + {b:,} = {a:,}.")
+              f"Check: {ans:,} + {b:,} = {a:,}.",
+              wrong=_add_back(a, b, ans))
 
 
 def _times_as_many(t, rng):
