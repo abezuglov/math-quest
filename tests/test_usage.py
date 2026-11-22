@@ -142,3 +142,42 @@ def test_dashboard_works_before_anyone_wins_a_region(tmp_path, monkeypatch):
     at = AppTest.from_file("../stats.py", default_timeout=60).run()
     assert not at.exception
     assert any(m.label == "Visits" and m.value == "1" for m in at.metric)
+
+
+@pytest.mark.parametrize("question, given, expected, kind", [
+    ("Mira divides 891 by 3 with expanded notation: 891 = 600 + 270 + ?. "
+     "What is the missing part?", "297", "21", "did 891 ÷ 3 instead"),
+    ("855 = 500 + 350 + ?. What is the missing part?", "850", "5", "did 500 + 350 instead"),
+    ("A trader has 857 seashells and gets 514 more. How many now?", "343", "1,371",
+     "did 857 − 514 instead"),
+    ("What is 515 − 416?", "109", "99", "off by 10 (carrying or borrowing slip)"),
+    ("5 pounds = ? ounces", "90", "80", "off by 10"),
+    ("0.94 ? 0.36   Which sign goes in the middle?", "<", ">", "swapped < and >"),
+    ("Write 0.36 as a fraction in simplest form.", "36/100", "9/25",
+     "right value, not in simplest form"),
+    ("Which fraction is bigger?", "1/2", "7/10", "picked the smaller one"),
+    ("Is 9 prime or composite?", "prime", "composite", "mixed up two ideas"),
+    ("What digit is in the ones place of 96?", "9", "6", "picked the wrong digit"),
+    ("11 − 4 = ?", "8", "7", "off by 1"),
+    ("How many factors does 18 have?", "2", "6", None),
+])
+def test_wrong_answers_get_a_kind_of_slip(question, given, expected, kind):
+    assert usage.mistake(question, given, expected) == kind
+
+
+def test_a_reload_inside_a_region_is_found():
+    pd = pytest.importorskip("pandas")
+    t = pd.Timestamp("2026-11-01 10:00", tz="UTC")
+    m = pd.Timedelta(minutes=1)
+    df = pd.DataFrame({
+        "visit": ["a"] * 7, "grade": ["1"] * 7,
+        "event": ["start", "region_start", "answer", "start", "region_start",
+                  "region_won", "start"],
+        "region": [None, "mines", "mines", None, "mines", "mines", None],
+        "correct": [None, None, False, None, None, None, None],
+        "how": ["new", None, None, "refresh", None, None, "refresh"],
+        "ts": [t + i * m for i in range(7)]})
+    out = usage.mid_region_refreshes(df)
+    assert len(out) == 1                       # the reload on the map is harmless
+    row = out.iloc[0]
+    assert row["region"] == "mines" and row["after_a_miss"] and row["minutes_in"] == 2

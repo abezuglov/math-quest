@@ -20,10 +20,13 @@ See the numbers with:  streamlit run stats.py
 from __future__ import annotations
 
 import datetime
+import fractions
+import itertools
 import json
 import logging
 import os
 import queue
+import re
 import threading
 import time
 
@@ -214,3 +217,103 @@ def load(url=None):
         df = pd.read_sql(select(table), conn)
     df["ts"] = pd.to_datetime(df["ts"], utc=True)
     return df
+
+
+# --- reading the events (for stats.py) -----------------------------------
+
+_NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
+
+
+def _number(text):
+    try:
+        return float(str(text).replace(",", "").strip())
+    except ValueError:
+        return None
+
+
+def _fraction(text):
+    m = re.fullmatch(r"\s*(\d+)\s*/\s*(\d+)\s*", str(text))
+    if m and int(m[2]):
+        return fractions.Fraction(int(m[1]), int(m[2]))
+    return None
+
+
+def _show(x):
+    return f"{int(x):,}" if float(x).is_integer() else f"{x:g}"
+
+
+def mistake(question, given, expected):
+    """A short guess at the kind of slip behind a wrong answer, or None.
+
+    It only names patterns it can see in the numbers (a different operation,
+    off by 10 from a regrouping slip, < and > swapped, a fraction not
+    simplified ...); anything else is None."""
+    q, g, e = str(question or ""), str(given or "").strip(), str(expected or "").strip()
+    if g.lower() in ("", "none", "nan"):
+        return "no answer"
+    if {g, e} == {"<", ">"}:
+        return "swapped < and >"
+    fg, fe = _fraction(g), _fraction(e)
+    if fg is not None and fg == fe:
+        return "right value, not in simplest form"
+    ng, ne = _number(g), _number(e)
+    vg, ve = (fg, fe) if fg is not None and fe is not None else (ng, ne)
+    if vg is not None and ve is not None:
+        if re.search(r"bigger|greater|larger|more\?", q, re.I) and vg < ve:
+            return "picked the smaller one"
+        if re.search(r"smaller|less\?|fewer", q, re.I) and vg > ve:
+            return "picked the bigger one"
+    if ng is None or ne is None:
+        if not re.search(r"\d", g + e) and len(g) < 30 and len(e) < 30:
+            return "mixed up two ideas"
+        return None
+    nums = list(dict.fromkeys(_number(n) for n in _NUMBER.findall(q)))[:6]
+    pairs = list(itertools.permutations(nums, 2))
+    for sym, op in (("+", lambda a, b: a + b), ("×", lambda a, b: a * b),
+                    ("−", lambda a, b: a - b), ("÷", lambda a, b: a / b if b else None)):
+        for a, b in pairs:
+            value = op(a, b)
+            if value is not None and abs(value - ng) < 1e-9 and abs(value - ne) > 1e-9:
+                return f"did {_show(a)} {sym} {_show(b)} instead"
+    if ng in nums:
+        return "repeated a number from the question"
+    if re.search(r"digit|place", q, re.I) and len(g) == 1 and any(
+            g in _show(n).replace(",", "") for n in nums):
+        return "picked the wrong digit"
+    off = abs(ng - ne)
+    if off == 1:
+        return "off by 1"
+    if off in (10, 100, 1000, 10000):
+        if re.search(r"[+−-]|more|left|takes|gives", q):
+            return f"off by {_show(off)} (carrying or borrowing slip)"
+        return f"off by {_show(off)}"
+    if off <= max(2, 0.05 * abs(ne)):
+        return "close (a small slip)"
+    return None
+
+
+def mid_region_refreshes(df):
+    """Every refresh of the page that came while the hero was inside a region.
+
+    The game keeps the hero (gems, levels, XP) in the page address, but not
+    the place inside a region, so such a refresh starts that region again.
+    `df` needs visit, grade, ts, event, region, correct and how (from data)."""
+    import pandas as pd
+    rows = []
+    for visit, g in df.sort_values("ts").groupby("visit", sort=False):
+        region = entered = last_ok = None
+        for r in g.itertuples(index=False):
+            if r.event == "region_start":
+                region, entered, last_ok = r.region, r.ts, None
+            elif r.event in ("region_won", "region_left", "trial_done", "victory"):
+                region = None
+            elif r.event == "answer":
+                last_ok = bool(r.correct)
+            elif r.event == "start":
+                if region is not None and getattr(r, "how", None) == "refresh":
+                    rows.append({"visit": visit, "grade": r.grade, "region": region,
+                                 "ts": r.ts, "after_a_miss": last_ok is False,
+                                 "minutes_in": (r.ts - entered).total_seconds() / 60})
+                region = None
+    return pd.DataFrame(rows, columns=["visit", "grade", "region", "ts",
+                                       "after_a_miss", "minutes_in"])
