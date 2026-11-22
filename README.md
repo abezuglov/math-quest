@@ -23,7 +23,7 @@ every phase. The approach:
   many samples from each of the 400 question templates (75 topics, 6 grades) and
   reports wrong or ambiguous answers, choice questions with no right answer or
   several, negative numbers, and too many decimal places. It runs inside the
-  299 tests in `tests/`.
+  304 tests in `tests/`.
 - **Guardrails in the design.** Content files are data, not code: a small
   whitelisted expression evaluator reads them (no `eval`, imports or attribute
   access). Usage stats are anonymous by design, and a test checks that the hero's
