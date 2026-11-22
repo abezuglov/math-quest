@@ -218,10 +218,11 @@ def ideas(df, visits, skills, misses, refresh, regions):
                     f"{refresh['minutes_in'].mean():.0f} min into it. {after} came right "
                     f"after a wrong answer. Every one sent the child back to the start "
                     f"of the region.",
-                    "Keep the place inside the region (encounter number and health) in "
-                    "the page address next to the hero code, so a reload, a sleeping "
-                    "tablet or a lost connection resumes the fight. If reloading after "
-                    "a miss is used as an undo, keep the miss too."))
+                    "The game keeps the place inside the region in the page address "
+                    "(at=) and a reload resumes the fight, so these are visits from "
+                    "before that, or reloads whose address had lost at= (an old "
+                    "bookmark, a link copied from the map). If new visits still show "
+                    "up here, check that the address keeps at= on those devices."))
     solid = skills[skills["Answers"] >= 5]
     for (grade, topic), r in solid[solid["First-try accuracy"] < 70].sort_values(
             "First-try accuracy").iterrows():

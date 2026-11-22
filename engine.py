@@ -173,6 +173,15 @@ def _encounter_weight(regions) -> int:
 _FULL_WEIGHT = _encounter_weight(story.REGIONS)
 
 
+def _hits(spec):
+    """How many right answers beat this encounter's monster (0: no monster)."""
+    if spec["kind"] == "fight":
+        return config.MONSTER_HITS
+    if spec["kind"] == "boss":
+        return config.FINAL_BOSS_HITS if spec.get("hp") == "final" else config.BOSS_HITS
+    return 0
+
+
 def _clamp(tier: int) -> int:
     lo = max(1, min(5, config.MIN_TIER))
     hi = max(lo, min(5, config.MAX_TIER))
@@ -365,11 +374,7 @@ class Game:
             self._asked_at = self._clock()
             self.phase = "task"
             return
-        hits = 0
-        if kind == "fight":
-            hits = config.MONSTER_HITS
-        elif kind == "boss":
-            hits = config.FINAL_BOSS_HITS if spec.get("hp") == "final" else config.BOSS_HITS
+        hits = _hits(spec)
         self.enc = {
             "spec": spec,
             "kind": kind,
@@ -479,7 +484,7 @@ class Game:
         self._enter_region()
 
     # --- speed trial ---------------------------------------------------
-    def _start_trial(self):
+    def _start_trial(self, log=True):
         self.trial_result = None
         self.half = self.region["key"] in self.done
         self.enc = {"spec": story.TRIAL_HOST, "kind": "trial", "attempt": 0,
@@ -487,7 +492,8 @@ class Game:
                     "potion": False, "monster_hp": 0, "monster_max": 0,
                     "prove": self.region["key"] not in self.done}
         self._region_at = self._clock()
-        self._log("region_start", encounters=TRIAL_QUESTIONS, replay=self.half)
+        if log:
+            self._log("region_start", encounters=TRIAL_QUESTIONS, replay=self.half)
         self._new_question()
 
     def retry_trial(self):
@@ -683,22 +689,7 @@ class Game:
             if not fb.encounter_over:
                 self._new_question()
                 return
-            right = self.enc["right"]
-            passed = right >= TRIAL_PASS
-            bonus = 0
-            self.just_won = False
-            if passed:
-                self._win_gem()
-                if self.just_won:
-                    bonus = config.BOSS_BONUS
-                    self.xp += bonus
-            self.trial_result = {"right": right, "total": self.enc["total"],
-                                 "passed": passed, "new_gem": self.just_won,
-                                 "bonus": bonus}
-            self._log("trial_done", right=right, total=self.enc["total"], passed=passed,
-                      new_gem=self.just_won, seconds=self._since(self._region_at))
-            self.feedback = None
-            self.phase = "trial_done"
+            self._finish_trial()
             return
         if fb.defeated:
             self.defeats += 1
@@ -714,16 +705,159 @@ class Game:
             self.enc_idx += 1
         encounters = self.region["encounters"]
         if self.enc_idx >= len(encounters):
-            self.feedback = None
-            self._win_gem()
-            self._log("region_won", new_gem=self.just_won, defeats=self.region_defeats,
-                      seconds=self._since(self._region_at))
-            self.phase = "region_done"
+            self._finish_quest()
             return
-        nxt = encounters[self.enc_idx]
-        need_healer = (nxt["kind"] in ("fight", "boss")
-                       and self.hp < config.LOW_HP and not was_healer)
-        self._begin_encounter(healer=need_healer)
+        self._begin_encounter(healer=self._healer_before(self.enc_idx, was_healer))
+
+    def _healer_before(self, i, was_healer=False):
+        """A healer comes first when the hero is low on health before a fight."""
+        return (self.region["encounters"][i]["kind"] in ("fight", "boss")
+                and self.hp < config.LOW_HP and not was_healer)
+
+    def _finish_quest(self):
+        self.feedback = None
+        self._win_gem()
+        self._log("region_won", new_gem=self.just_won, defeats=self.region_defeats,
+                  seconds=self._since(self._region_at))
+        self.phase = "region_done"
+
+    def _finish_trial(self):
+        right = self.enc["right"]
+        passed = right >= TRIAL_PASS
+        bonus = 0
+        self.just_won = False
+        if passed:
+            self._win_gem()
+            if self.just_won:
+                bonus = config.BOSS_BONUS
+                self.xp += bonus
+        self.trial_result = {"right": right, "total": self.enc["total"],
+                             "passed": passed, "new_gem": self.just_won,
+                             "bonus": bonus}
+        self._log("trial_done", right=right, total=self.enc["total"], passed=passed,
+                  new_gem=self.just_won, seconds=self._since(self._region_at))
+        self.feedback = None
+        self.phase = "trial_done"
+
+    # --- the place inside a region, kept in the page address (app.sync_url) --
+    # "1.4.village.q.0.3.2.64.1.m.0.5-1" = version, grade, region, quest (q) or trial (t),
+    # replaying a won region (1/0), then for a quest the encounter number and
+    # the monster's health left (for a trial: questions answered and right),
+    # the hero's health, defeats in this region (the shield), "m" for a missed
+    # riddle or task waiting for its second try or "h" for a healer first, the
+    # streak, and "topic-misses" (misses in a row on the last topic, toward a
+    # level down). The hero code next to it has the XP and levels.
+    _PLACE_VERSION = "1"
+
+    def place(self):
+        """Where the hero is inside a region, or None: on the map, at a region's
+        intro, after a win or a defeat (those start from the map anyway)."""
+        enc = self.enc
+        fb = self.feedback if self.phase == "feedback" else None
+        if enc is None or self.phase not in ("question", "task", "feedback") or self.hp <= 0:
+            return None
+        encounters = self.region["encounters"]
+        if enc["kind"] == "trial":
+            a, b, flag = enc["asked"] - (0 if fb else 1), enc["right"], ""
+        elif fb and fb.encounter_over:            # this one is done: the next one
+            healer = enc["kind"] == "healer"
+            a = self.enc_idx + (0 if healer else 1)
+            flag = "h" if a < len(encounters) and self._healer_before(a, healer) else ""
+            b = _hits(encounters[a]) if a < len(encounters) and not flag else 0
+        elif enc["kind"] == "healer":
+            a, b, flag = self.enc_idx, 0, "h"
+        else:
+            a, b = self.enc_idx, enc["monster_hp"]
+            flag = "m" if enc["attempt"] == 1 else ""
+        topics = list(self.content.topics)
+        t = self.last_topic
+        wrong = f"{topics.index(t)}-{self.wrong_run[t]}" \
+            if t in topics and self.wrong_run.get(t) else ""
+        return ".".join(str(x) for x in (
+            self._PLACE_VERSION, self.grade, self.region["key"],
+            "t" if enc["kind"] == "trial" else "q",
+            int(self.half), a, b, self.hp, self.region_defeats, flag, self.streak, wrong))
+
+    def resume(self, at) -> bool:
+        """Back into a region at place() after a reload. Returns False, and stays
+        on the map, for anything wrong or outdated (another grade, an unknown or
+        locked region, a region won since, impossible numbers).
+
+        A reload is not an undo: health, the shield, the streak and the misses
+        toward a level down are kept, and the hero code already has the XP and
+        levels. The question itself is not in the address, so the encounter
+        comes back with a NEW question. If the old one was a missed riddle
+        waiting for its second try, the new one IS that second try (half XP,
+        no level change, a second miss ends it), so reloading cannot fish for
+        an easier question or a fresh first try."""
+        if self.phase != "map":
+            return False
+        try:
+            v, grade, key, mode, replay, a, b, hp, defeats, flag, streak, wrong = \
+                str(at).split(".")
+            replay, a, b, hp, defeats, streak = (int(x) for x in (replay, a, b, hp,
+                                                                    defeats, streak))
+            t, misses = wrong.split("-") if wrong else ("", "0")
+            t, misses = (int(t) if t else None), int(misses)
+        except ValueError:
+            return False
+        topics = list(self.content.topics)
+        i = next((n for n, r in enumerate(self.regions) if r["key"] == key), None)
+        if (v != self._PLACE_VERSION or grade != self.grade or i is None or mode not in ("q", "t")
+                or flag not in ("", "m", "h") or replay != (key in self.done)
+                or not 0 < hp <= config.MAX_HP or not 0 <= defeats <= 50
+                or not 0 <= streak <= 10_000 or self.status(i) == "locked"
+                or not 0 <= misses < config.DOWN_AFTER
+                or (t is not None and not (0 <= t < len(topics) and topics[t] in self.topics))):
+            return False
+        encounters = self.regions[i]["encounters"]
+        hits = 0
+        if mode == "t":
+            if flag or not self.can_trial(i) or not 0 <= b <= a <= TRIAL_QUESTIONS:
+                return False
+        else:
+            if not 0 <= a <= len(encounters):
+                return False
+            kind = encounters[a]["kind"] if a < len(encounters) else None
+            hits = _hits(encounters[a]) if kind else 0
+            if flag == "h":
+                bad = kind not in ("fight", "boss") or b != 0
+            else:
+                bad = not (1 <= b <= hits) if hits else b != 0
+            if bad or (flag == "m" and kind not in ("riddle", "task")):
+                return False
+        # It all fits: go in.
+        self.region_idx = i
+        self.mode = "trial" if mode == "t" else "quest"
+        self.half = bool(replay)
+        self.hp, self.region_defeats, self.streak = hp, defeats, streak
+        if t is not None:
+            self.wrong_run[topics[t]] = misses
+            self.last_topic = topics[t]
+        self._region_at = self._clock()
+        self._log("region_resume", encounter=a)
+        if mode == "t":
+            self._start_trial(log=False)
+            self.enc["asked"], self.enc["right"] = a + 1, b
+            if a >= TRIAL_QUESTIONS:
+                self._finish_trial()
+            return True
+        # Encounters before this one, and the hits on this monster, were paid.
+        self.region_paid = self._paid.setdefault(key, {})
+        for n in range(a):
+            self.region_paid[n] = max(self.region_paid.get(n, 0), _hits(encounters[n]) or 1)
+        self.enc_idx = a
+        if a >= len(encounters):
+            self._finish_quest()
+            return True
+        if hits and flag != "h":
+            self.region_paid[a] = max(self.region_paid.get(a, 0), hits - b)
+        self._begin_encounter(healer=flag == "h")
+        if hits and flag != "h":
+            self.enc["monster_hp"] = b
+        if flag == "m":
+            self.enc["attempt"] = 1
+        return True
 
     def retry_region(self):
         """After running out of HP: full health, slightly easier, same region."""

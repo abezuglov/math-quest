@@ -198,14 +198,17 @@ def start_game(make):
 
 
 def sync_url(g):
-    """Keep the hero code in the page address, so a refresh does not lose the hero."""
+    """Keep the hero code in the page address, so a refresh does not lose the
+    hero, and the place inside a region (at=), so it does not restart it."""
     code = g.to_code()
     teacher = st.session_state.get("link_grade") or None   # may differ from g.grade
     visit = visit_id() if usage.db_url() else None
+    at = g.place()
     if (st.query_params.get("hero") != code or st.query_params.get("name") != g.name
             or st.query_params.get("grade") != g.grade
             or st.query_params.get("teacher") != teacher
-            or st.query_params.get("v") != visit):
+            or st.query_params.get("v") != visit
+            or st.query_params.get("at") != at):
         st.query_params["hero"] = code
         st.query_params["name"] = g.name
         st.query_params["grade"] = g.grade
@@ -214,6 +217,10 @@ def sync_url(g):
             st.query_params["teacher"] = teacher
         if visit:
             st.query_params["v"] = visit
+        if at:
+            st.query_params["at"] = at
+        else:
+            st.query_params.pop("at", None)
 
 
 def grades_offered():
@@ -468,6 +475,9 @@ def question_screen(g):
              f"<br>💡 <b>Hint:</b> {esc(q.hint)}<br>Try once more for half the XP.")
         if fb.sage_tip:
             note(f"🦉 <b>{story.SAGE_NAME} whispers:</b> {esc(fb.sage_tip)}")
+    elif enc["attempt"] == 1:              # after a reload: the second try goes on
+        note(f"👋 Welcome back! This is your second try, for half the XP."
+             f"<br>💡 <b>Hint:</b> {esc(q.hint)}")
 
     big = young(g)
     fact = f"<div class='fact'>📏 Remember: {esc(q.fact)}</div>" if q.fact else ""
@@ -479,6 +489,8 @@ def question_screen(g):
             words = f"{words} Remember: {curriculum.spoken(q.fact)}"
         if enc["attempt"] == 1 and fb is not None:
             words = f"Not quite. Hint: {curriculum.spoken(q.hint)} Try again. {words}"
+        elif enc["attempt"] == 1:
+            words = f"Welcome back! Hint: {curriculum.spoken(q.hint)} {words}"
         auto = st.session_state.get(f"auto_read_{g.grade}", auto_read_default(g.grade))
         read_aloud(words, f"{g.qcount}_{enc['attempt']}", auto)
     picture(pictures.for_question(q.picture))
@@ -561,6 +573,8 @@ def task_screen(g):
     if enc["attempt"] == 1 and fb is not None:
         note(f"🤔 You tried <b>{esc(fb.your_answer)}</b>. Not quite. "
              f"<br>💡 <b>Hint:</b> {esc(task.hint)}<br>Change it and try once more.")
+    elif enc["attempt"] == 1:              # after a reload: the second try goes on
+        note(f"👋 Welcome back! This is your second try.<br>💡 <b>Hint:</b> {esc(task.hint)}")
     st.markdown(f"<div class='question'>{esc(task.prompt)}</div>", unsafe_allow_html=True)
     value, label = task_controls(g)
     if st.button(label, type="primary", key=f"task_go_{g.qcount}_{enc['attempt']}"):
@@ -774,6 +788,10 @@ def main():
             st.query_params.clear()
         elif game:
             new_game(game, "refresh")
+            # Back inside the region, at the same encounter (see Game.resume).
+            # A bad or outdated place is dropped: the hero lands on the map.
+            if st.query_params.get("at") and not game.resume(st.query_params.get("at")):
+                st.query_params.pop("at", None)
     if "game" not in st.session_state:
         title_screen()
         return

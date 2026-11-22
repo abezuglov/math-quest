@@ -212,3 +212,32 @@ def test_a_reload_inside_a_region_is_found():
     assert len(out) == 1                       # the reload on the map is harmless
     row = out.iloc[0]
     assert row["region"] == "mines" and row["after_a_miss"] and row["minutes_in"] == 2
+
+
+def test_a_reload_that_resumes_the_region_is_not_a_restart():
+    pd = pytest.importorskip("pandas")
+    t = pd.Timestamp("2026-11-01 10:00", tz="UTC")
+    m = pd.Timedelta(minutes=1)
+    df = pd.DataFrame({
+        "visit": ["a"] * 6, "grade": ["4"] * 6,
+        "event": ["start", "region_start", "answer", "start", "region_resume", "start"],
+        "region": [None, "mines", "mines", None, "mines", None],
+        "correct": [None, None, False, None, None, None],
+        "how": ["new", None, None, "refresh", None, "refresh"],
+        "ts": [t + i * m for i in range(6)]})
+    out = usage.mid_region_refreshes(df)
+    # the first reload came back into the mines; the second one did not
+    assert len(out) == 1 and out.iloc[0]["ts"] == t + 5 * m
+    assert out.iloc[0]["region"] == "mines" and out.iloc[0]["minutes_in"] == 4
+
+
+def test_a_resume_is_logged_without_naming_the_child():
+    g = Game("Zed Secretname", "4", seed=5)
+    g.choose_region(0)
+    g.start_region()
+    answer_right(g)
+    again = Game.from_code(g.name, g.to_code())
+    assert again.resume(g.place())
+    e = next(e for e in again.events if e["event"] == "region_resume")
+    assert e["region"] == g.region["key"] and e["mode"] == "quest" and "encounter" in e
+    assert "Secretname" not in repr(again.events) and g.to_code() not in repr(again.events)

@@ -294,27 +294,35 @@ def mistake(question, given, expected):
 
 
 def mid_region_refreshes(df):
-    """Every refresh of the page that came while the hero was inside a region.
+    """Every refresh of the page that came while the hero was inside a region
+    and started it again.
 
-    The game keeps the hero (gems, levels, XP) in the page address, but not
-    the place inside a region, so such a refresh starts that region again.
+    The game keeps the hero (gems, levels, XP) in the page address, and since
+    the `region_resume` event the place inside a region too: a refresh that
+    is followed by `region_resume` came back to the same encounter and is not
+    counted. Older visits (and a place that could not be restored) restarted.
     `df` needs visit, grade, ts, event, region, correct and how (from data)."""
     import pandas as pd
     rows = []
-    for visit, g in df.sort_values("ts").groupby("visit", sort=False):
-        region = entered = last_ok = None
+    for visit, g in df.sort_values("ts", kind="stable").groupby("visit", sort=False):
+        region = entered = last_ok = pending = None
         for r in g.itertuples(index=False):
-            if r.event == "region_start":
+            if r.event == "region_resume" and pending is not None:
+                rows.pop()                          # not a restart after all
+                region, entered = pending
+            elif r.event == "region_start":
                 region, entered, last_ok = r.region, r.ts, None
             elif r.event in ("region_won", "region_left", "trial_done", "victory"):
                 region = None
             elif r.event == "answer":
                 last_ok = bool(r.correct)
-            elif r.event == "start":
+            pending = None
+            if r.event == "start":
                 if region is not None and getattr(r, "how", None) == "refresh":
                     rows.append({"visit": visit, "grade": r.grade, "region": region,
                                  "ts": r.ts, "after_a_miss": last_ok is False,
                                  "minutes_in": (r.ts - entered).total_seconds() / 60})
+                    pending = (region, entered)
                 region = None
     return pd.DataFrame(rows, columns=["visit", "grade", "region", "ts",
                                        "after_a_miss", "minutes_in"])
