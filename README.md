@@ -20,10 +20,10 @@ every phase. The approach:
   six phases, and rules such as "wrong math is the worst bug". Each phase had to
   pass the full test suite before it was committed.
 - **Automated checks for AI-written content.** `python curriculum.py` generates
-  many samples from each of the 399 question templates (75 topics, 6 grades) and
+  many samples from each of the 400 question templates (75 topics, 6 grades) and
   reports wrong or ambiguous answers, choice questions with no right answer or
   several, negative numbers, and too many decimal places. It runs inside the
-  227 tests in `tests/`.
+  299 tests in `tests/`.
 - **Guardrails in the design.** Content files are data, not code: a small
   whitelisted expression evaluator reads them (no `eval`, imports or attribute
   access). Usage stats are anonymous by design, and a test checks that the hero's
@@ -80,7 +80,12 @@ grade, the gems won, the level of every skill and the XP:
   and types it on the first screen next time (no need to pick the grade again:
   the first character of the code is the grade).
 - The code is also kept in the page address, so refreshing the tab does not
-  lose the hero.
+  lose the hero. Inside a region the address also keeps the place (`at=`: the
+  encounter, the monster's and the hero's health), so a refresh, a tablet
+  waking up or a lost connection brings the child back into the same fight.
+  A reload is not an undo: the encounter comes back with a new question, and
+  if the child had just missed a riddle, the new one is the second try (half
+  XP). Leaving, winning or losing the region clears `at=`.
 - Share the plain link with the class, without the `?hero=...` part. A link
   that includes a code starts everyone as that hero.
 
@@ -123,7 +128,8 @@ of all events.
 **What is stored:** a random visit id (one per hero per browser tab; a refresh
 keeps it), the grade, and events: entering, winning or leaving a region,
 defeats, speed-trial results, and each answer (the question, the answer given,
-right or wrong, the level, seconds taken). **Not stored:** the hero's name, the
+right or wrong, the level, seconds taken, and a resume after a reload).
+**Not stored:** the hero's name, the
 hero code, the IP address or anything else about the child.
 
 **Where it goes:** by default to `usage.db` (SQLite) next to `app.py`. That
@@ -174,7 +180,17 @@ Peak opens when the other gems are won. Each region can be played two ways:
 **For the youngest:** in K-2 every question has a 🔊 "Read it to me" button
 (K and 1st read each new question aloud by themselves; the child can switch
 this off in the side panel). K and 1st also get bigger text, picture answer
-buttons and no typed fractions.
+buttons and no typed fractions. A new K or 1st-grade hero starts at level 3
+(`START_TIER_BY_GRADE` in `config.py`; other grades start at level 2).
+
+**Feedback that names the slip:** a question can list the wrong answers
+children often give, each with its own message (`wrong = [...]`, see
+[curriculum/FORMAT.md](curriculum/FORMAT.md)). Answering the whole quotient
+when the question asks for one missing part, 5 × 3 for 5 feet 3 inches, a
+borrowing slip in a subtraction ("check by adding back"), 36/100 for 9/25, or
+calling 9 prime each get feedback about that step instead of a plain "not
+quite". Vocabulary questions (prime, factor, perpendicular, symmetry) show the
+meaning of the word with the question.
 
 **Hands-on tasks** (one per region in grades 3-5; younger grades get fewer):
 pick coin bags that make an exact price, catch the multiples, share crates
