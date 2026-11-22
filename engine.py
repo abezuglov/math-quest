@@ -230,7 +230,9 @@ class Game:
         if not self.topics:
             raise ValueError(f"Every topic of grade {self.grade} is switched off "
                              f"in {self.content.source}")
-        self.tiers = {t: _clamp(config.START_TIER) for t in self.topics}
+        self.start_tier = _clamp(getattr(config, "START_TIER_BY_GRADE", {}).get(
+            self.grade, config.START_TIER))
+        self.tiers = {t: self.start_tier for t in self.topics}
         self.best_tiers = dict(self.tiers)
         self.right_run = {t: 0 for t in self.topics}
         self.wrong_run = {t: 0 for t in self.topics}
@@ -370,7 +372,7 @@ class Game:
         if kind == "task":
             topic = self.region["task_topic"]
             lo, hi = self.region.get("task_levels", (1, 5))
-            tier = max(lo, min(hi, _clamp(self.tiers.get(topic, config.START_TIER))))
+            tier = max(lo, min(hi, _clamp(self.tiers.get(topic, self.start_tier))))
             self.enc = {"spec": spec, "kind": kind, "attempt": 0, "asked": 1,
                         "potion": False, "monster_hp": 0, "monster_max": 0}
             self.task = tasks.generate(spec["task"], tier, self.rng, topic=topic,
@@ -899,7 +901,7 @@ class Game:
         topics = list(self.content.topics)
         gems = [r["key"] in self.done or r["key"] in self._other_done
                 for r in self.content.regions]
-        levels = [self.tiers.get(t, self._other_tiers.get(t, config.START_TIER))
+        levels = [self.tiers.get(t, self._other_tiers.get(t, self.start_tier))
                   for t in topics]
         return encode_code(self.grade, gems, levels, self.xp, self.beats_seen)
 

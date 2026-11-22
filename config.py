@@ -23,6 +23,10 @@ ENCOUNTERS_BY_GRADE = {"K": 4, "1": 5}
 MIN_TIER = 1
 MAX_TIER = 5
 START_TIER = 2
+# A NEW hero of these grades starts at this level instead (in the first week,
+# K and 1st grade got 98-100% right at levels 1-3). Hero codes keep their own
+# levels, so this never changes a hero that already has a code.
+START_TIER_BY_GRADE = {"K": 3, "1": 3}
 UP_AFTER = 3          # right answers in a row (same topic) to move up a tier
 DOWN_AFTER = 2        # wrong answers in a row (same topic) to move down a tier
 

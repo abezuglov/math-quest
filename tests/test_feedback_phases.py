@@ -96,3 +96,31 @@ def test_a_subtraction_with_borrowing_gets_the_column_hint():
         assert ("borrow" in d["hint"] and f"+ {b:,} should make {a:,}" in d["hint"]) == need
         seen[need] += 1
     assert seen[True] and seen[False]
+
+
+# --- Phase 6: starting level for the youngest -------------------------------
+def test_new_kindergarten_and_first_grade_heroes_start_higher():
+    by_grade = getattr(config, "START_TIER_BY_GRADE", {})
+    assert by_grade.get("K") == 3 and by_grade.get("1") == 3
+    for grade in curriculum.load_all():
+        g = Game("Ivy", grade, seed=1)
+        assert set(g.tiers.values()) == {by_grade.get(grade, config.START_TIER)}
+
+
+def test_old_kindergarten_codes_keep_their_levels():
+    g = Game("Ivy", "K", seed=1)
+    for t in g.topics:
+        g.tiers[t] = 2
+    again = Game.from_code("Ivy", g.to_code())
+    assert set(again.tiers.values()) == {2}
+
+
+def test_the_peak_and_the_speed_trial_still_work_with_the_higher_start():
+    from test_game import auto, play, right, run_trial
+    g = Game("Ivy", "K", seed=3)
+    run_trial(g, 0, 5)                       # 5 right: the gem, with level 3+ riddles
+    assert g.trial_result["passed"] and g.status(0) == "done"
+    g.leave_trial()
+    play(g, right)                           # every other region, then Dragon's Peak
+    assert g.phase == "victory" and g.all_done
+    assert all(config.MIN_TIER <= t <= config.MAX_TIER for t in g.tiers.values())
