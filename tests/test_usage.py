@@ -161,8 +161,11 @@ def test_dashboard_shows_a_fixed_wrong_answer(tmp_path, monkeypatch):
     g.choose_region(0)
     g.start_region()
     miss_then_fix(g)
-    for _ in range(3):
-        answer_right(g)
+    for _ in range(3):                 # a few more answers after it
+        g.advance()
+        if g.phase == "question":
+            answer_right(g)
+    assert sum(e["event"] == "answer" for e in g.events) >= 4
     usage.record("c" * 32, g.grade, [{"event": "start", "how": "new"}] + g.events)
     usage.recorder().flush()
     at = AppTest.from_file("../stats.py", default_timeout=60).run()

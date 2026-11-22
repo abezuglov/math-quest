@@ -754,7 +754,8 @@ class Game:
     # replaying a won region (1/0), then for a quest the encounter number and
     # the monster's health left (for a trial: questions answered and right),
     # the hero's health, defeats in this region (the shield), "m" for a missed
-    # riddle or task waiting for its second try or "h" for a healer first, the
+    # riddle or task waiting for its second try, "h" for a healer first ("hm":
+    # its potion riddle was missed), the
     # streak, and "topic-misses" (misses in a row on the last topic, toward a
     # level down). The hero code next to it has the XP and levels.
     _PLACE_VERSION = "1"
@@ -775,7 +776,7 @@ class Game:
             flag = "h" if a < len(encounters) and self._healer_before(a, healer) else ""
             b = _hits(encounters[a]) if a < len(encounters) and not flag else 0
         elif enc["kind"] == "healer":
-            a, b, flag = self.enc_idx, 0, "h"
+            a, b, flag = self.enc_idx, 0, "hm" if enc["attempt"] == 1 else "h"
         else:
             a, b = self.enc_idx, enc["monster_hp"]
             flag = "m" if enc["attempt"] == 1 else ""
@@ -814,7 +815,7 @@ class Game:
         topics = list(self.content.topics)
         i = next((n for n, r in enumerate(self.regions) if r["key"] == key), None)
         if (v != self._PLACE_VERSION or grade != self.grade or i is None or mode not in ("q", "t")
-                or flag not in ("", "m", "h") or replay != (key in self.done)
+                or flag not in ("", "m", "h", "hm") or replay != (key in self.done)
                 or not 0 < hp <= config.MAX_HP or not 0 <= defeats <= 50
                 or not 0 <= streak <= 10_000 or self.status(i) == "locked"
                 or not 0 <= misses < config.DOWN_AFTER
@@ -830,7 +831,8 @@ class Game:
                 return False
             kind = encounters[a]["kind"] if a < len(encounters) else None
             hits = _hits(encounters[a]) if kind else 0
-            if flag == "h":
+            healer = flag.startswith("h")
+            if healer:
                 bad = kind not in ("fight", "boss") or b != 0
             else:
                 bad = not (1 <= b <= hits) if hits else b != 0
@@ -844,10 +846,10 @@ class Game:
         if t is not None:
             self.wrong_run[topics[t]] = misses
             self.last_topic = topics[t]
-        self._region_at = self._clock()
         self._log("region_resume", encounter=a)
         if mode == "t":
             self._start_trial(log=False)
+            self._region_at = None      # the real start is not known: no time to win
             self.enc["asked"], self.enc["right"] = a + 1, b
             if a >= TRIAL_QUESTIONS:
                 self._finish_trial()
@@ -860,12 +862,13 @@ class Game:
         if a >= len(encounters):
             self._finish_quest()
             return True
-        if hits and flag != "h":
+        self._region_at = None          # the real start is not known: no time to win
+        if hits and not healer:
             self.region_paid[a] = max(self.region_paid.get(a, 0), hits - b)
-        self._begin_encounter(healer=flag == "h")
-        if hits and flag != "h":
+        self._begin_encounter(healer=healer)
+        if hits and not healer:
             self.enc["monster_hp"] = b
-        if flag == "m":
+        if "m" in flag:
             self.enc["attempt"] = 1
         return True
 

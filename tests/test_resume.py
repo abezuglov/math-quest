@@ -100,6 +100,45 @@ def test_a_missed_riddle_stays_missed_after_a_reload():
     assert again.feedback.tier_change == 0 and again.xp == xp + again.feedback.xp
 
 
+def _healer(seed):
+    """A game whose healer (before a fight, on low health) asks a typed question."""
+    g = into_region(seed=seed)
+    for _ in range(200):
+        if g.phase == "feedback" and g.feedback.encounter_over:
+            nxt = g.enc_idx + 1
+            if nxt < len(g.region["encounters"]) and                     g.region["encounters"][nxt]["kind"] in ("fight", "boss"):
+                g.hp = config.LOW_HP - 5
+                g.advance()
+                return g
+        g.advance() if g.phase == "feedback" else answer(g)
+    return None
+
+
+def test_a_missed_healer_question_stays_missed_after_a_reload():
+    for seed in range(40):
+        g = _healer(seed)
+        if g and g.enc["kind"] == "healer" and g.question.kind != "choice":
+            break
+    else:
+        pytest.skip("no typed healer question found")
+    answer(g, right=False)
+    assert g.phase == "question" and g.enc["attempt"] == 1
+    again, ok = reload(g)
+    assert ok and again.enc["kind"] == "healer" and again.enc["attempt"] == 1
+    xp = again.xp
+    answer(again)
+    assert again.feedback.tier_change == 0 and again.xp - xp == again.feedback.xp
+    assert again.feedback.xp == config.XP_BASE * again.question.tier // 2
+
+
+def test_a_resumed_region_does_not_make_up_a_time_to_win():
+    g = into_region()
+    answer(g)
+    again, ok = reload(g)
+    assert ok and again._region_at is None
+    assert again.events[-1]["event"] == "region_resume"
+
+
 def test_an_answered_encounter_is_not_played_again_after_a_reload():
     g = into_region()
     to_first(g, ("riddle",))

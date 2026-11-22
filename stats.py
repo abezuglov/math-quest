@@ -11,6 +11,7 @@ then add `stats_password = "..."` to its secrets so only you can open it.
 import datetime
 import hmac
 import json
+import re
 
 import pandas as pd
 import streamlit as st
@@ -29,8 +30,8 @@ ADVICE = [
              "number stand out (a box in the equation, the question last and in bold), "
              "and let the feedback name the step they did: \"297 is the whole answer, "
              "the question asks for the missing part\"."),
-    ("off by 100 ", "Regrouping slips in the hundreds. A column layout with the borrowed "
-                    "ten written above helps."),      # before "off by 10": a prefix of it
+    ("off by 100", "Regrouping slips in the hundreds or more. A column layout with the "
+                   "borrowed ten written above helps."),
     ("off by 10", "Regrouping slips (carrying or borrowing). Show the column layout or a "
                   "place-value picture for these questions, and give the sage a "
                   "\"check by adding back\" tip."),
@@ -149,6 +150,10 @@ def top_slip(mistakes):
 
 
 def advice_for(kind):
+    m = re.match(r"off by ([\d,]+)", kind or "")
+    if m:            # by size: "off by 1,000" is not "off by 1", "off by 100" not "10"
+        n = int(m[1].replace(",", ""))
+        return dict(ADVICE)["off by 1" if n == 1 else "off by 10" if n == 10 else "off by 100"]
     for prefix, text in ADVICE:
         if kind and kind.startswith(prefix):
             return text

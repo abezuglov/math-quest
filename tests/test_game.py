@@ -554,3 +554,39 @@ def test_a_known_wrong_answer_shows_its_own_message():
     assert g.feedback.slip == "297 is the whole answer." and g.phase == "question"
     g.submit("22")
     assert g.feedback.slip == ""          # any other miss: the plain message
+
+
+def test_the_generators_name_the_slips_from_the_usage_stats():
+    import random
+    import re
+    import questions
+    from fractions import Fraction
+    rng = random.Random(3)
+    story = plain = 0
+    for _ in range(300):
+        t = rng.randint(1, 5)
+        d = questions._GENERATORS["subtraction"](t, rng)
+        if "?" not in d["text"].split("=")[0] or "missing" not in d["text"]:
+            ans = d["answer"]
+            values = [v for v, _ in d["wrong"]]
+            assert values and all(v >= 0 and v != ans for v in values), d
+            assert set(values) <= {ans + 10, ans - 10, ans + 100, ans - 100}
+            assert all("adding back" in m for _, m in d["wrong"])
+        d = questions._GENERATORS["addition"](t, rng)
+        if "gets" in d["text"]:
+            a, b = (int(n.replace(",", "")) for n in re.findall(r"\d[\d,]*", d["text"])[:2])
+            assert d["wrong"] == [(Fraction(abs(a - b)), "The trader gets more, so the number grows: add.")]
+            story += 1
+        elif d["text"].startswith("What is"):
+            assert d["wrong"] == []
+            plain += 1
+    assert story and plain
+    # and the game shows the message for that answer
+    g = Game("Kit", "4", seed=1)
+    g.choose_region(0)
+    g.start_region()
+    q = questions.Question(topic=g.topics[0], tier=2, **questions._GENERATORS["subtraction"](3, rng))
+    assert g.phase == "question"           # a fight or a riddle: both name the slip
+    g.question = q
+    g.submit(str(int(q.answer) + 10))
+    assert "adding back" in g.feedback.slip

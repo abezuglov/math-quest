@@ -253,7 +253,7 @@ missing part (21). `wrong` names that step in the feedback:
 
 ```toml
   [[topic.question]]
-  vars    = { d = "randint(3, 9)", q = "randint(100 // d + 1, 999 // d)", n = "d * q", A = "100 * d * (q // 100)", B = "10 * d * (q // 10 % 10)", C = "d * (q % 10)", shown = "str(A) + ' + ' + str(B)" }
+  vars    = { d = "randint(3, 9)", q = "randint(100 // d + 1, 999 // d)", n = "d * q", A = "100 * d * (q // 100)", B = "10 * d * (q // 10 % 10)", C = "d * (q % 10)", shown = "(str(A) + ' + ' if A else '') + str(B)" }
   where   = "q % 10 != 0 and q // 10 % 10 != 0 and q != C"
   text    = "Split {n} into parts that {d} divides evenly.\n{n} = {shown} + ☐\n**What number goes in the box?**"
   answer  = "C"
