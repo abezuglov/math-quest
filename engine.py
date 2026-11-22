@@ -278,7 +278,7 @@ class Game:
         enc = self.enc
         text = getattr(item, "text", None) or getattr(item, "prompt", "")  # task: prompt
         self._log("answer", kind=enc["kind"], topic=item.topic, tier=item.tier,
-                  correct=correct, attempt=enc["attempt"] + 1,
+                  correct=correct, attempt=enc["attempt"] + (0 if fb.retry else 1),
                   seconds=self._since(self._asked_at), potion=bool(enc["potion"]),
                   task=fb.is_task, change=fb.tier_change, sage=bool(fb.sage_tip),
                   damage=fb.damage, question=str(text)[:300],

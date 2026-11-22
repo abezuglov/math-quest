@@ -29,11 +29,11 @@ ADVICE = [
              "number stand out (a box in the equation, the question last and in bold), "
              "and let the feedback name the step they did: \"297 is the whole answer, "
              "the question asks for the missing part\"."),
+    ("off by 100 ", "Regrouping slips in the hundreds. A column layout with the borrowed "
+                    "ten written above helps."),      # before "off by 10": a prefix of it
     ("off by 10", "Regrouping slips (carrying or borrowing). Show the column layout or a "
                   "place-value picture for these questions, and give the sage a "
                   "\"check by adding back\" tip."),
-    ("off by 100", "Regrouping slips in the hundreds. A column layout with the borrowed "
-                   "ten written above helps."),
     ("swapped < and >", "The signs are mixed up, not the numbers. Show both numbers on a "
                         "number line, and offer the answer as words too (\"is greater "
                         "than\")."),
@@ -183,7 +183,7 @@ def skills_table(df, first, misses):
     retry = misses[misses["fixed"].notna()].groupby(["grade", "topic"])["fixed"]
     skills["Fixed after the hint"] = 100 * retry.mean()
     top = misses.groupby(["grade", "topic"])["mistake"].agg(top_slip)
-    skills["Most common slip"] = top.reindex(skills.index).fillna("")
+    skills["Most common slip"] = top.reindex(skills.index).astype(object).fillna("")
     for event, name in (("defeat", "Defeats on it"), ("region_left", "Walked out on it")):
         n = df[df["event"] == event].groupby(["grade", "topic"]).size()
         skills[name] = n.reindex(skills.index).fillna(0).astype(int)

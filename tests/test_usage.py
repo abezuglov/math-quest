@@ -144,6 +144,34 @@ def test_dashboard_works_before_anyone_wins_a_region(tmp_path, monkeypatch):
     assert any(m.label == "Visits" and m.value == "1" for m in at.metric)
 
 
+def miss_then_fix(g):
+    """A wrong first try, then the right answer on the hinted second try."""
+    q = g.question
+    right = str(q.answer)
+    g.submit(next(c for c in q.choices if c != right) if q.kind == "choice"
+             else str(int(float(right.replace(",", ""))) + 10))
+    g.submit(right)
+
+
+def test_dashboard_shows_a_fixed_wrong_answer(tmp_path, monkeypatch):
+    pytest.importorskip("pandas")
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.setenv("MATHQUEST_USAGE_DB", f"sqlite:///{tmp_path / 'u.db'}")
+    g = Game("x", "4", seed=5)
+    g.choose_region(0)
+    g.start_region()
+    miss_then_fix(g)
+    for _ in range(3):
+        answer_right(g)
+    usage.record("c" * 32, g.grade, [{"event": "start", "how": "new"}] + g.events)
+    usage.recorder().flush()
+    at = AppTest.from_file("../stats.py", default_timeout=60).run()
+    assert not at.exception
+    shown = [d.value for d in at.dataframe]
+    assert any("Fixed after the hint" in d.columns and (d["Fixed after the hint"] == "✅ yes").any()
+               for d in shown)
+
+
 @pytest.mark.parametrize("question, given, expected, kind", [
     ("Mira divides 891 by 3 with expanded notation: 891 = 600 + 270 + ?. "
      "What is the missing part?", "297", "21", "did 891 ÷ 3 instead"),
@@ -160,6 +188,9 @@ def test_dashboard_works_before_anyone_wins_a_region(tmp_path, monkeypatch):
     ("What digit is in the ones place of 96?", "9", "6", "picked the wrong digit"),
     ("11 − 4 = ?", "8", "7", "off by 1"),
     ("How many factors does 18 have?", "2", "6", None),
+    ("Mia has 9. Leo has 4. How many fewer does Leo have?", "13", "5",
+     "did 9 + 4 instead"),
+    ("Mia has 9 shells. Leo has 4. How many more?", "13", "5", "did 9 + 4 instead"),
 ])
 def test_wrong_answers_get_a_kind_of_slip(question, given, expected, kind):
     assert usage.mistake(question, given, expected) == kind

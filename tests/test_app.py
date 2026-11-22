@@ -233,6 +233,24 @@ def _params(at):
     return {k: (v[0] if isinstance(v, list) else v) for k, v in at.query_params.items()}
 
 
+def test_an_old_link_1_address_still_keeps_the_teachers_grade():
+    import curriculum
+    grades = [c for c in curriculum.load_all()]
+    keys = {f"grade_{c}" for c in grades}
+    old = AppTest.from_file(APP, default_timeout=30)
+    for k, v in {"hero": Game("Quin", grades[0]).to_code(), "name": "Quin",
+                 "grade": grades[0], "link": "1"}.items():
+        old.query_params[k] = v
+    old.run()
+    assert not old.exception and "game" in old.session_state
+    p = _params(old)
+    assert p.get("teacher") == grades[0] and "link" not in p
+    restart(old)
+    assert not old.exception and "game" not in old.session_state
+    assert not any(b.key in keys for b in old.button)
+    assert old.query_params["grade"] in (grades[0], [grades[0]])
+
+
 def test_a_teachers_grade_link_survives_a_refresh_then_restart():
     import curriculum
     grades = [c for c in curriculum.load_all()]

@@ -259,9 +259,10 @@ def mistake(question, given, expected):
     ng, ne = _number(g), _number(e)
     vg, ve = (fg, fe) if fg is not None and fe is not None else (ng, ne)
     if vg is not None and ve is not None:
-        if re.search(r"bigger|greater|larger|more\?", q, re.I) and vg < ve:
+        which = re.search(r"\bwhich\b", q, re.I)   # not "How many more?": a difference
+        if which and re.search(r"bigger|greater|larger|more\?", q, re.I) and vg < ve:
             return "picked the smaller one"
-        if re.search(r"smaller|less\?|fewer", q, re.I) and vg > ve:
+        if which and re.search(r"smaller|less\?|fewer", q, re.I) and vg > ve:
             return "picked the bigger one"
     if ng is None or ne is None:
         if not re.search(r"\d", g + e) and len(g) < 30 and len(e) < 30:

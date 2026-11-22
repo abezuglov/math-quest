@@ -20,10 +20,10 @@ every phase. The approach:
   six phases, and rules such as "wrong math is the worst bug". Each phase had to
   pass the full test suite before it was committed.
 - **Automated checks for AI-written content.** `python curriculum.py` generates
-  many samples from each of the 380 question templates (73 topics, 6 grades) and
+  many samples from each of the 399 question templates (75 topics, 6 grades) and
   reports wrong or ambiguous answers, choice questions with no right answer or
   several, negative numbers, and too many decimal places. It runs inside the
-  195 tests in `tests/`.
+  227 tests in `tests/`.
 - **Guardrails in the design.** Content files are data, not code: a small
   whitelisted expression evaluator reads them (no `eval`, imports or attribute
   access). Usage stats are anonymous by design, and a test checks that the hero's
