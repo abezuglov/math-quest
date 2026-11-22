@@ -303,6 +303,7 @@ tip      = "Factors divide a number with nothing left over. A prime has exactly 
   vars    = { n = "randint(2, 12)" }
   text    = "Multiples of {n}: {n}, {2 * n}, {3 * n}, ?"
   answer  = "4 * n"
+  fact    = "A **multiple** of {n} is what you land on when you count by {n}s."
   hint    = "Add {n} to {3 * n}."
   explain = "{3 * n} + {n} = {answer}, which is 4 × {n}."
 
@@ -312,6 +313,7 @@ tip      = "Factors divide a number with nothing left over. A prime has exactly 
   where   = "not is_prime(n)"
   text    = "What is the greatest factor of {n} other than {n} itself?"
   answer  = "factors(n)[-2]"
+  fact    = "A **factor** of {n} divides {n} with nothing left over."
   hint    = "Divide {n} by its smallest factor above 1."
   explain = "The factors of {n} are {join(factors(n))}. The greatest below {n} is {answer}."
 
@@ -321,6 +323,7 @@ tip      = "Factors divide a number with nothing left over. A prime has exactly 
   where   = "not is_prime(n)"
   text    = "The factors of {n} are {join(fs[:i] + fs[i + 1:])} and one more. Which one is missing?"
   answer  = "fs[i]"
+  fact    = "A **factor** of {n} divides {n} with nothing left over."
   hint    = "Pair them up: each factor times another gives {n}."
   explain = "All the factors of {n}: {join(fs)}. The missing one is {answer}."
 

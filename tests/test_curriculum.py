@@ -324,6 +324,8 @@ def test_factor_pairs():
     ("g4_factors", "Which number is a factor", "factor"),
     ("g4_factors", "Which number is a multiple", "multiple"),
     ("g4_factors", "a multiple of", "multiple"),
+    ("g4_factors", "Multiples of", "multiple"), ("g4_factors", "greatest factor", "factor"),
+    ("g4_factors", "Which one is missing", "factor"),
     ("g4_lines", "How many lines of symmetry", "symmetry"),
     ("g4_lines", "Which letter has", "symmetry"),
     ("g4_lines", "A regular polygon", "symmetry"),

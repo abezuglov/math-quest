@@ -285,7 +285,7 @@ drawing, the rest are expressions for its numbers.
 | `dots` | n | up to 20 counting dots (K) |
 | `clock` | hour, minute | an analog clock |
 | `coins` | list of cent values | coins and bills |
-| `number_line` | low, high, marked value | a number line with one point |
+| `number_line` | low, high, marked value or `[list of values]`, parts per unit (optional) | a number line with one point marked "?", or several labelled points to compare |
 | `shape` | name | a flat or solid shape |
 | `tally` | list of counts | tally marks |
 | `bar_graph` | list of labels, list of counts | a bar graph |

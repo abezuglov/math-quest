@@ -124,3 +124,13 @@ def test_the_peak_and_the_speed_trial_still_work_with_the_higher_start():
     play(g, right)                           # every other region, then Dragon's Peak
     assert g.phase == "victory" and g.all_done
     assert all(config.MIN_TIER <= t <= config.MAX_TIER for t in g.tiers.values())
+
+
+def test_borrowing_past_a_zero_is_explained():
+    assert "is 0, keep going left" in questions._sub_hint(5000, 456, "plain")
+    assert "keep going left" not in questions._sub_hint(515, 416, "plain")
+
+
+def test_a_number_line_with_several_points_says_where_they_are():
+    assert "points at 0.36 and 0.94" in pictures.number_line(0, 1, [0.94, 0.36], 10)
+    assert "with a point marked" in pictures.number_line(0, 1, 0.5, 10)

@@ -545,6 +545,7 @@ def number_line(lo, hi, mark=None, parts=1):
                  f"y2='{y + (12 if whole else 6)}' stroke='{INK}' stroke-width='{2 if whole else 1}'/>")
         if whole and (i // parts) % label_every == 0:
             body += _txt(x, y + 32, lo + i // parts, 15)
+    shown = []
     if isinstance(mark, (list, tuple)):
         for i, m in enumerate(sorted(set(Fraction(v) for v in mark))):
             if lo <= m <= hi:
@@ -552,6 +553,7 @@ def number_line(lo, hi, mark=None, parts=1):
                 body += (f"<circle cx='{x:.1f}' cy='{y}' r='8' fill='#e2544a' stroke='{INK}' "
                          f"stroke-width='2'/>")
                 label = format(float(m), "g") if m.denominator != 1 else str(m.numerator)
+                shown.append(label)
                 body += _txt(x, y - 18 - 18 * (i % 2), label, 15, color="#d64545")
     elif mark is not None:
         m = Fraction(mark)
@@ -559,8 +561,12 @@ def number_line(lo, hi, mark=None, parts=1):
             x = x0 + float(m - lo) * unit
             body += f"<circle cx='{x:.1f}' cy='{y}' r='9' fill='#e2544a' stroke='{INK}' stroke-width='2'/>"
             body += _txt(x, y - 20, "?", 18, color="#d64545")
-    return _svg(W, 100, body, f"A number line from {lo} to {hi}"
-                + (" with a point marked" if mark is not None else ""))
+    if shown:
+        about = " with points at " + " and ".join(shown)
+    else:
+        about = " with a point marked" if mark is not None and not isinstance(
+            mark, (list, tuple)) else ""
+    return _svg(W, 100, body, f"A number line from {lo} to {hi}{about}")
 
 
 _SHAPES = {

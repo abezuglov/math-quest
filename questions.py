@@ -154,9 +154,11 @@ def _sub_hint(a, b, plain):
     """The hint for a − b: with borrowing, the column way and the check."""
     if not _borrows(a, b):
         return plain
+    zero = " If that place is 0, keep going left until you find a digit to borrow from." \
+        if "0" in str(a)[:-1] else ""
     return (f"Line up the places: {a:,} on top, {b:,} under it. Where a top digit is "
-            f"smaller, borrow 1 from the next place to the left. Then check by adding "
-            f"back: your answer + {b:,} should make {a:,}.")
+            f"smaller, borrow 1 from the next place to the left.{zero} Then check by "
+            f"adding back: your answer + {b:,} should make {a:,}.")
 
 
 def _add_back(a, b, ans):
