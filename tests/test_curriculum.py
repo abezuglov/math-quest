@@ -302,3 +302,67 @@ def test_place_value_division_names_the_step_the_child_did():
 def test_the_box_is_read_as_box():
     assert cu.spoken("855 = 500 + 350 + ☐\n**What number goes in the box?**") == \
         "855 equals 500 plus 350 plus box What number goes in the box?"
+
+
+# --------------------------------------------------------------------------
+# Vocabulary shows its meaning (factors, primes, lines)
+# --------------------------------------------------------------------------
+def _questions(topic_id, n=300, seed=11):
+    rng = random.Random(seed)
+    topic = GRADES["4"].topics[topic_id]
+    return [cu.generate(topic, rng.randint(1, 5), rng) for _ in range(n)]
+
+
+def test_factor_pairs():
+    assert cu.factor_pairs(18) == "1 × 18, 2 × 9, 3 × 6"
+    assert cu.factor_pairs(16) == "1 × 16, 2 × 8, 4 × 4"
+    assert cu.factor_pairs(7) == "1 × 7"
+
+
+@pytest.mark.parametrize("topic, start, word", [
+    ("g4_factors", "prime or composite", "prime"), ("g4_factors", "How many factors", "factor"),
+    ("g4_factors", "Which number is a factor", "factor"),
+    ("g4_factors", "Which number is a multiple", "multiple"),
+    ("g4_factors", "a multiple of", "multiple"),
+    ("g4_lines", "How many lines of symmetry", "symmetry"),
+    ("g4_lines", "Which letter has", "symmetry"),
+    ("g4_lines", "A regular polygon", "symmetry"),
+    ("g4_lines", "How many pairs of parallel", "parallel"),
+    ("g4_lines", "Does this", "right angle"), ("g4_lines", "How many right angles", "right angle"),
+    ("g4_lines", "Two lines", "perpendicular"),
+])
+def test_vocabulary_questions_show_the_meaning(topic, start, word):
+    asked = [q for q in _questions(topic, 500) if start in q.text]
+    assert asked
+    for q in asked:
+        assert word in q.fact.lower() and "**" in q.fact, (q.text, q.fact)
+
+
+def test_calling_a_composite_number_prime_names_a_factor():
+    for q in _questions("g4_factors"):
+        if q.text.startswith("Is ") and "prime" in q.text:
+            n = int(q.text.split()[1])
+            msgs = dict(q.wrong)
+            assert len(msgs) == 1 and q.answer not in msgs
+            if q.answer == "composite":
+                p = cu.factors(n)[1]
+                assert msgs["prime"].startswith(f"{n} = {p} × {n // p}")
+                assert msgs["prime"].endswith(f"has the factor {p}. It is composite.")
+
+
+def test_how_many_factors_lists_the_pairs():
+    for q in _questions("g4_factors"):
+        if q.text.startswith("How many factors"):
+            n = int(q.text.split()[-2])
+            assert q.explanation.startswith(cu.factor_pairs(n))
+            if q.answer > 2:
+                assert dict(q.wrong)[2].endswith(cu.factor_pairs(n) + ".")
+
+
+def test_lines_slips_get_their_own_message():
+    seen = set()
+    for q in _questions("g4_lines", 400):
+        for value, message in q.wrong:
+            assert value != q.answer
+            seen.add(str(value))
+    assert {"intersecting", "perpendicular", "3", "2"} <= seen

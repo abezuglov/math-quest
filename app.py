@@ -487,7 +487,7 @@ def question_screen(g):
              f"<br>💡 <b>Hint:</b> {esc(q.hint)}")
 
     big = young(g)
-    fact = f"<div class='fact'>📏 Remember: {esc(q.fact)}</div>" if q.fact else ""
+    fact = f"<div class='fact'>📏 Remember: {rich(q.fact)}</div>" if q.fact else ""
     st.markdown(f"<div class='question{' big' if big else ''}'>{rich(q.text)}{fact}</div>",
                 unsafe_allow_html=True)
     if g.grade in getattr(config, "READ_ALOUD_GRADES", []):

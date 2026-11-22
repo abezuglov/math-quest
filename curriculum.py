@@ -143,6 +143,12 @@ def factors(n) -> list:
     return [d for d in range(1, n + 1) if n % d == 0]
 
 
+def factor_pairs(n) -> str:
+    """factor_pairs(18) -> '1 × 18, 2 × 9, 3 × 6'"""
+    return ", ".join(f"{fmt(Fraction(d))} × {fmt(Fraction(int(n) // d))}"
+                     for d in factors(n) if d * d <= int(n))
+
+
 def expanded(n) -> str:
     """expanded(345) -> '300 + 40 + 5'"""
     n = int(n)
@@ -207,7 +213,8 @@ def _bind(rng: random.Random) -> dict:
         "range": _range, "sorted": sorted, "list": list,
         "reversed": lambda seq: list(seq)[::-1],
         "compare": compare_sign, "yesno": lambda ok: "Yes" if ok else "No",
-        "is_prime": is_prime, "factors": factors, "different": different,
+        "is_prime": is_prime, "factors": factors, "factor_pairs": factor_pairs,
+        "different": different,
         "count": lambda seq, x: list(seq).count(x),
         "index": lambda seq, x: list(seq).index(x),
         # words and display
@@ -663,8 +670,12 @@ def build(tpl: Template, topic_id: str, level: int, rng: random.Random) -> Quest
             value = evaluate(expr, env, funcs=funcs)
             if tpl.kind == "choice":
                 value = _show(value)
+                if value == "":            # '' : no message for this question
+                    continue
             elif not _is_num(value):
                 raise CurriculumError(f"wrong answer {expr!r} is not a number")
+            elif value < 0:                # -1 : no message for this question
+                continue
             else:
                 value = Fraction(value)
             wrong.append((value, render(message, env, funcs)))

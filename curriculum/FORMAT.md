@@ -132,7 +132,10 @@ right answers in a row and down after two misses.
   riddle, the hint and the second try follow as usual). See worked example 4.
   The checker refuses a `wrong` answer that equals the right answer, so add a
   `where` if the two can ever be the same. In a `choice` question the
-  expression is compared with the buttons, so write it like a choice.
+  expression is compared with the buttons, so write it like a choice. For a
+  message that fits only some questions, make the expression `-1` (or `''` in
+  a choice question) for the others: `["2 if len(factors(n)) > 2 else -1",
+  "{n} has more factors than 1 and {n}."]`.
 - In `text`, `**two stars**` around words make them **bold**, `\n` starts a new
   line, and `☐` is a box for the number to find (read aloud as "box").
 - `text`, `hint`, `explain`, `fact` and the `wrong` messages are templates:
@@ -306,7 +309,7 @@ Words: `word(n)` (`twelve`), `ordinal(n)` (`3rd`), `plural(n, "apple")`
 (`3 apples`), `money(x)` (`$3.25`), `dec_text(x)` (`0.75`), `plain(n)`
 (`1234`), `expanded(n)` (`300 + 40 + 5`), `time(h, m)` (`3:05`),
 `compare(a, b)` (`<`, `>` or `=`), `yesno(ok)` (`Yes` / `No`), `str(x)`,
-`join(list, ", ")`.
+`join(list, ", ")`, `factor_pairs(n)` (`1 × 18, 2 × 9, 3 × 6`).
 
 Also `x if test else y`, `and`, `or`, `not`, lists `[a, b, c]`, `list[i]` and
 `'text'` in quotes. Decimal numbers like `0.25` are read exactly (as 1/4).

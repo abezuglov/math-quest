@@ -250,13 +250,17 @@ tip      = "Factors divide a number with nothing left over. A prime has exactly 
   shuffle = false
   hint    = "Can you divide {n} by 2, 3, 5 or 7 with nothing left?"
   explain = "The factors of {n} are {join(factors(n))}, so it is {answer}."
+  fact    = "A **prime** number has exactly 2 factors: 1 and itself. A **composite** number has more."
+  wrong   = [["'' if is_prime(n) else 'prime'", "{n} = {factors(n)[1]} × {n // factors(n)[1]}, so {n} has the factor {factors(n)[1]}. It is composite."], ["'composite' if is_prime(n) else ''", "{n} has only 2 factors: 1 and {n}. So it is prime."]]
 
   [[topic.question]]
   vars    = { n = "randint(2, [12, 20, 30, 50, 100][L - 1])" }
   text    = "How many factors does {n} have?"
   answer  = "len(factors(n))"
   hint    = "Try 1, 2, 3... Which numbers divide {n} exactly? Count 1 and {n} too."
-  explain = "The factors of {n} are {join(factors(n))}: {answer} of them."
+  explain = "{factor_pairs(n)}, so {n} has {answer} factors: {join(factors(n))}."
+  fact    = "A **factor** of {n} divides {n} with nothing left over."
+  wrong   = [["2 if len(factors(n)) > 2 else -1", "{n} has more factors than 1 and {n}. Look for pairs: {factor_pairs(n)}."]]
 
   [[topic.question]]
   levels  = [2, 3, 4, 5]
@@ -266,6 +270,7 @@ tip      = "Factors divide a number with nothing left over. A prime has exactly 
   text    = "Which number is a factor of {n}?"
   answer  = "f"
   choices = ["f", "x", "y"]
+  fact    = "A **factor** of {n} divides {n} with nothing left over."
   hint    = "A factor divides {n} with nothing left over."
   explain = "{n} ÷ {f} = {n // f}. The factors of {n} are {join(factors(n))}."
 
@@ -277,6 +282,7 @@ tip      = "Factors divide a number with nothing left over. A prime has exactly 
   text    = "Which number is a multiple of {n}?"
   answer  = "m"
   choices = ["m", "x", "y"]
+  fact    = "A **multiple** of {n} is what you land on when you count by {n}s."
   hint    = "Count by {n}s."
   explain = "{n} × {m // n} = {m}."
 
@@ -286,6 +292,7 @@ tip      = "Factors divide a number with nothing left over. A prime has exactly 
   vars    = { n = "randint(2, 12)", m = "randint(10, 100)" }
   text    = "Is {m} a multiple of {n}?"
   answer  = "yesno(m % n == 0)"
+  fact    = "A **multiple** of {n} is what you land on when you count by {n}s."
   choices = ["'Yes'", "'No'"]
   shuffle = false
   hint    = "Divide {m} by {n}. Is there a remainder?"
@@ -560,6 +567,8 @@ tip      = "Parallel lines never meet, like train tracks. Perpendicular lines ma
   text    = "How many lines of symmetry does this {p[0]} have?"
   answer  = "p[1]"
   hint    = "Where could you fold it so both halves match exactly?"
+  fact    = "A **line of symmetry** folds a shape onto itself: both halves match exactly."
+  wrong   = [["3 if p[0] == 'hexagon' else -1", "A regular hexagon has 6 equal sides. It folds through opposite corners (3 ways) and through the middles of opposite sides (3 more ways)."], ["2 if p[0] == 'square' else -1", "A square also folds along both diagonals: 4 lines in all."]]
   explain = "A {p[0]} has {answer} {'line' if p[1] == 1 else 'lines'} of symmetry."
   picture = ["shape", "p[0]"]
 
@@ -570,6 +579,8 @@ tip      = "Parallel lines never meet, like train tracks. Perpendicular lines ma
   answer  = "p[1]"
   choices = ["'parallel'", "'perpendicular'", "'intersecting'"]
   shuffle = false
+  fact    = "**Perpendicular** lines are a special kind of intersecting lines: they meet in a square corner."
+  wrong   = [["'intersecting' if p[1] == 'perpendicular' else ''", "They do cross, but in a square corner. Lines that cross in a square corner are perpendicular."], ["'perpendicular' if p[1] == 'intersecting' else ''", "Perpendicular lines cross in a square corner. These cross at another angle, so they are just intersecting."]]
   hint    = "Parallel: train tracks. Perpendicular: a plus sign."
   explain = "Lines that {p[0]} are {answer}."
 
@@ -578,6 +589,7 @@ tip      = "Parallel lines never meet, like train tracks. Perpendicular lines ma
   vars    = { p = "choice([['square', 2], ['rectangle', 2], ['parallelogram', 2], ['rhombus', 2], ['trapezoid', 1], ['triangle', 0], ['hexagon', 3]])" }
   text    = "How many pairs of parallel sides does this {p[0]} have?"
   answer  = "p[1]"
+  fact    = "**Parallel** sides never meet, even if you make them longer."
   hint    = "Parallel sides would never meet, even if you made them longer."
   explain = "A {p[0]} has {answer} {'pair' if p[1] == 1 else 'pairs'} of parallel sides."
   picture = ["shape", "p[0]"]
@@ -588,6 +600,7 @@ tip      = "Parallel lines never meet, like train tracks. Perpendicular lines ma
   vars    = { p = "choice([['square', True], ['rectangle', True], ['rhombus', False], ['parallelogram', False], ['circle', False], ['triangle', False], ['hexagon', False]])" }
   text    = "Does this {p[0]} have a right angle?"
   answer  = "yesno(p[1])"
+  fact    = "A **right angle** is a square corner, like the corner of a page."
   choices = ["'Yes'", "'No'"]
   shuffle = false
   hint    = "A right angle is a square corner."
@@ -600,6 +613,7 @@ tip      = "Parallel lines never meet, like train tracks. Perpendicular lines ma
   vars    = { s = "choice(['A', 'H', 'I', 'M', 'O', 'T', 'U', 'V', 'W', 'X', 'Y'])", others = "sample(['B', 'C', 'D', 'E', 'F', 'G', 'J', 'K', 'L', 'N', 'P', 'Q', 'R', 'S', 'Z'], 2)" }
   text    = "Which letter has a vertical line of symmetry (a fold line from top to bottom)?"
   answer  = "s"
+  fact    = "A **line of symmetry** folds a shape onto itself: both halves match exactly."
   choices = ["s", "others[0]", "others[1]"]
   hint    = "Picture folding the letter in half from top to bottom. Do the sides match?"
   explain = "{s} folds onto itself. {others[0]} and {others[1]} do not."
@@ -609,6 +623,7 @@ tip      = "Parallel lines never meet, like train tracks. Perpendicular lines ma
   vars    = { p = "choice([['square', 4], ['rectangle', 4], ['rhombus', 0], ['parallelogram', 0], ['pentagon', 0], ['hexagon', 0], ['trapezoid', 0]])" }
   text    = "How many right angles does this {p[0]} have?"
   answer  = "p[1]"
+  fact    = "A **right angle** is a square corner, like the corner of a page."
   hint    = "Look for square corners."
   explain = "A {p[0]} has {answer} right {'angle' if p[1] == 1 else 'angles'}."
   picture = ["shape", "p[0]"]
@@ -619,6 +634,7 @@ tip      = "Parallel lines never meet, like train tracks. Perpendicular lines ma
   vars    = { others = "sample(['square', 'rectangle', 'triangle', 'hexagon', 'rhombus'], 2)" }
   text    = "Which shape has exactly one pair of parallel sides?"
   answer  = "'trapezoid'"
+  fact    = "**Parallel** sides never meet, even if you make them longer."
   choices = ["'trapezoid'", "others[0]", "others[1]"]
   hint    = "The others have no parallel sides, or two pairs."
   explain = "A trapezoid has exactly one pair of parallel sides."
@@ -628,6 +644,7 @@ tip      = "Parallel lines never meet, like train tracks. Perpendicular lines ma
   vars    = { n = "randint(3, 8)" }
   text    = "A regular polygon has {n} equal sides. How many lines of symmetry does it have?"
   answer  = "n"
+  fact    = "A **line of symmetry** folds a shape onto itself: both halves match exactly."
   hint    = "A regular shape has one line of symmetry for every side."
   explain = "A regular {n}-sided shape has {answer} lines of symmetry."
 
