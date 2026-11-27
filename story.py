@@ -1,4 +1,5 @@
 """Setting, regions, characters and dialogue for The Number Thief of Arithmos."""
+import games
 
 TITLE = "The Number Thief of Arithmos"
 
@@ -326,12 +327,12 @@ ENCOUNTER_FIELDS = ("name", "emoji", "intro", "win")
 
 
 def shorten(encounters: list, limit: int | None) -> list:
-    """Keep at most `limit` encounters, in story order. The boss and the
-    hands-on task always stay; then the first friend, the first monster, and
-    the rest from the start of the story."""
+    """Keep at most `limit` encounters, in story order. The boss, the
+    hands-on task and the game always stay; then the first friend, the first
+    monster, and the rest from the start of the story."""
     if not limit or len(encounters) <= limit:
         return encounters
-    must = [i for i, e in enumerate(encounters) if e["kind"] in ("boss", "task")]
+    must = [i for i, e in enumerate(encounters) if e["kind"] in ("boss", "task", "game")]
     rest = [i for i in range(len(encounters)) if i not in must]
     firsts = []
     for kind in ("riddle", "fight"):
@@ -344,10 +345,12 @@ def shorten(encounters: list, limit: int | None) -> list:
 def build_region(spec: dict, limit: int | None = None) -> dict:
     """Merge a grade file's [[region]] with the shared story for its map spot.
 
-    The grade file gives the name, gem, topics and task, and may override the
-    intro/outro/memory text and single encounters (by slot). Encounter
-    characters and lines come from REGIONS above. A region without a task has
-    no task encounter. `limit` shortens the story (see shorten).
+    The grade file gives the name, gem, topics, task and game, and may
+    override the intro/outro/memory text and single encounters (by slot).
+    Encounter characters and lines come from REGIONS above. A region without
+    a task has no task encounter. A game (games.py) takes the place of the
+    region's last friendly riddle, so the quest keeps its length. `limit`
+    shortens the story (see shorten).
     """
     base = REGION_BY_KEY[spec["key"]]
     region = dict(base)
@@ -364,5 +367,10 @@ def build_region(spec: dict, limit: int | None = None) -> dict:
                 continue
             e["task"] = spec["task"]
         kept.append(e)
+    if spec.get("game"):
+        i = max(i for i, e in enumerate(kept) if e["kind"] == "riddle")
+        who = games.GAMES[spec["game"]]
+        kept[i] = {"kind": "game", "game": spec["game"],
+                   **{k: who[k] for k in ("name", "emoji", "intro", "win", "lose")}}
     region["encounters"] = shorten(kept, limit)
     return region

@@ -31,6 +31,7 @@ from fractions import Fraction
 from functools import lru_cache
 from pathlib import Path
 
+import games
 import questions
 import tasks
 from questions import Question, fmt, is_correct, parse_answer
@@ -501,7 +502,8 @@ def _template(raw: dict, where_from: str) -> Template:
 
 _TOPIC_KEYS = {"id", "label", "standard", "tip", "enabled", "question"}
 _REGION_KEYS = {"key", "name", "gem", "topics", "intro", "outro", "memory", "task",
-                "task_topic", "task_levels", "mix", "final", "encounter"}
+                "task_topic", "task_levels", "game", "game_topic", "mix", "final",
+                "encounter"}
 _ENCOUNTER_KEYS = {"slot", "name", "emoji", "intro", "win"}
 
 
@@ -526,7 +528,9 @@ def _region(raw: dict, topics: dict, source: str) -> dict:
     region = {"key": key, "name": raw["name"], "gem": raw["gem"], "topics": list(listed),
               "mix": bool(raw.get("mix", False)), "final": bool(raw.get("final", False)),
               "task": raw.get("task"), "task_topic": raw.get("task_topic") or listed[0],
-              "task_levels": raw.get("task_levels", [1, 5]), "encounter": []}
+              "task_levels": raw.get("task_levels", [1, 5]),
+              "game": raw.get("game"), "game_topic": raw.get("game_topic") or listed[0],
+              "encounter": []}
     for opt in ("intro", "outro", "memory"):
         if raw.get(opt):
             region[opt] = str(raw[opt])
@@ -538,6 +542,13 @@ def _region(raw: dict, topics: dict, source: str) -> dict:
     if (not isinstance(lv, list) or len(lv) != 2 or any(x not in LEVELS for x in lv)
             or lv[0] > lv[1]):
         raise CurriculumError(f"{here}: task_levels must be [lowest, highest], from 1 to 5")
+    if region["game"] is not None:
+        if region["game"] not in games.GAMES:
+            raise CurriculumError(f"{here}: game must be one of {sorted(games.GAMES)}")
+        if region["final"]:
+            raise CurriculumError(f"{here}: the finale has no game")
+    if region["game_topic"] not in topics:
+        raise CurriculumError(f"{here}: game_topic {region['game_topic']!r} is not a topic")
     for enc in raw.get("encounter", []):
         unknown = set(enc) - _ENCOUNTER_KEYS
         if unknown or not isinstance(enc.get("slot"), int) or isinstance(enc.get("slot"), bool):

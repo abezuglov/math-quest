@@ -40,6 +40,7 @@ intro  = "..."               # optional: falls back to the story for that key
 outro  = "..."               # optional
 task   = "coins"             # optional hands-on task; leave it out for none
 task_topic = "g2_money"      # topic whose level and stats the task uses
+# game = "taxman"            # optional game (4th grade); game_topic = "..." as for the task
 # mix = true / final = true on the peak region (the finale)
 
 [[topic]]
@@ -81,6 +82,18 @@ grade) and `final = true` (it opens when the other five gems are won).
   topic's stats it counts for. `task_levels = [1, 3]` caps the task at those
   levels for grades where the full task is too hard. Leave `task` out for no
   task in that region.
+- `game`: an optional game against one of the dragon's creatures. It takes
+  the place of the region's last friendly riddle, so the quest keeps its
+  length. The hero plays a whole match, and most moves come with a math step
+  to answer (a hint and a second try after a miss, like a riddle):
+  `taxman` (Tax Collector: take a number, pay its factors), `leftovers`
+  (Leftover Crates: keep the remainder when you share), `digits` (Biggest
+  Number: place spun digits, then compare or round), `whole` (Closest to the
+  Whole: add fraction cards, get close to 1). `game_topic` says which topic's
+  level the game is played at and which topic's stats its math steps count
+  for. The rules are written for 4th grade (level 5 of `whole` uses tenths
+  and hundredths), so check that they fit before adding a game to another
+  grade. The finale region has no game.
 - `intro`, `outro`, `memory`: the region's story text. If left out, the 4th-grade
   story for that map spot is used.
 - The characters (friends, monsters, boss) come from the story for that map

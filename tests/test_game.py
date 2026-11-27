@@ -9,6 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import config  # noqa: E402
 from engine import Game  # noqa: E402
+from gamebot import game_step  # noqa: E402
 from questions import (ALL_TOPICS, fmt, generate, is_correct,  # noqa: E402
                        parse_answer, severity)
 
@@ -87,6 +88,8 @@ def auto(g, pick=None):
         g.start_region()
     elif ph == "task":
         g.submit_task(task_right(g.task))
+    elif ph == "game":
+        game_step(g)
     elif ph == "feedback":
         g.advance()
     elif ph == "region_done":
@@ -491,7 +494,7 @@ def test_task_gives_a_hint_then_shows_the_answer():
     assert g.phase == "feedback" and g.feedback.encounter_over and not g.feedback.correct
     assert g.stats["addition"][1] == asked + 1          # counted once
     g.advance()
-    assert g.phase == "question" and g.enc_idx == 4
+    assert g.phase == "game" and g.enc_idx == 4      # the game comes after the task
 
 
 def test_pictures_are_valid_svg():
@@ -541,7 +544,7 @@ def test_a_known_wrong_answer_shows_its_own_message():
     while g.phase != "question" or g.enc["kind"] != "riddle":
         if g.phase == "feedback":
             g.advance()
-        elif g.phase == "task":
+        elif g.phase in ("task", "game"):
             g.leave_region(); g.choose_region(0); g.start_region()
         else:
             q = g.question

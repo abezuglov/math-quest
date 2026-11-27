@@ -7,6 +7,7 @@ pytest.importorskip("streamlit")
 from streamlit.testing.v1 import AppTest  # noqa: E402
 
 from engine import Game  # noqa: E402
+from gamebot import answer_for, smart_move  # noqa: E402
 
 APP = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app.py")
 SIDE = ("Restart game", "⬅️ Back to the map", "Play again from the beginning 🔁")
@@ -36,6 +37,30 @@ def set_task(at, g, good):
         at.radio(key=key).set_value(d["answer"] if good else (d["answer"] + 1) % n)
 
 
+def play_game_step(at, g, good=True):
+    """One move or answer in a game, through the real widgets."""
+    m = g.match
+    if m.stage == "move":
+        key = f"gm_{g.qcount}_{m.step}_{smart_move(m)}"
+        click(at, lambda b: b.key == key)
+        return
+    c, key = m.check, f"gc_{g.qcount}_{m.step}"
+    value = answer_for(c, good)
+    if c.kind == "choice":
+        click(at, lambda b: b.key == f"{key}_{value}")
+        return
+    if c.kind == "set":
+        at.button_group(key=key).set_value(list(value))
+        click(at, lambda b: b.key == f"{key}_go")
+        return
+    if c.kind == "pair":
+        at.text_input(key=f"{key}_a").set_value(str(value[0]))
+        at.text_input(key=f"{key}_b").set_value(str(value[1]))
+    else:
+        at.text_input(key=f"{key}_a").set_value(value)
+    click(at, lambda b: b.label == "Answer ✅")
+
+
 def start(grade="4"):
     """The title screen for a grade (as from a teacher's ?grade= link)."""
     at = AppTest.from_file(APP, default_timeout=30)
@@ -54,7 +79,7 @@ def test_full_playthrough_through_the_ui(grade):
     click(at, lambda b: "Begin" in b.label)
     g = at.session_state["game"]
     assert g.phase == "map" and g.grade == grade
-    seen, kinds = set(), set()
+    seen, kinds, games_seen = set(), set(), set()
     turn = 0
     for _ in range(900):
         assert not at.exception, at.exception
@@ -78,6 +103,9 @@ def test_full_playthrough_through_the_ui(grade):
                 right = curriculum.show_answer(q)
                 at.text_input[0].set_value(("2" if right == "1" else "1") if miss else right)
                 click(at, lambda b: "⚔️" in b.label or "✅" in b.label)
+        elif g.phase == "game":
+            games_seen.add(g.match.kind)
+            play_game_step(at, g, good=g.match.step % 5 != 3)   # now and then a miss
         elif g.phase == "task":
             kinds.add(g.task.kind)
             if g.task.kind == "ledger" and g.enc["attempt"] == 0:
@@ -88,12 +116,13 @@ def test_full_playthrough_through_the_ui(grade):
             assert not at.exception, at.exception
             click(at, lambda b: (b.key or "").startswith("task_go_"))
         else:
-            click(at, lambda b: b.label not in SIDE)
+            click(at, lambda b: b.label not in SIDE and "Rematch" not in b.label)
         g = at.session_state["game"]
     assert g.phase == "victory"
     assert {"map", "region_intro", "question", "task", "feedback", "region_done",
             "trial_done", "story"} <= seen
     assert kinds == {r["task"] for r in curriculum.grade(grade).regions if r.get("task")}
+    assert games_seen == {r["game"] for r in curriculum.grade(grade).regions if r.get("game")}
     cert = next(m.value for m in at.markdown if "Certificate of Heroism" in m.value)
     assert "Testy &lt;b&gt;" in cert
     assert curriculum.grade(grade).name in cert

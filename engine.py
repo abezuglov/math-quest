@@ -10,6 +10,7 @@ from dataclasses import dataclass
 
 import config
 import curriculum
+import games
 import questions
 import story
 import tasks
@@ -22,6 +23,7 @@ TRIAL_QUESTIONS = max(1, int(getattr(config, "TRIAL_QUESTIONS", 5)))
 TRIAL_PASS = max(1, min(TRIAL_QUESTIONS, int(getattr(config, "TRIAL_PASS", 4))))
 TRIAL_MIN_TIER = getattr(config, "TRIAL_MIN_TIER", 3)
 TASK_XP_FACTOR = getattr(config, "TASK_XP_FACTOR", 2)
+GAME_XP_FACTOR = getattr(config, "GAME_XP_FACTOR", 3)
 
 # Hero codes: letters and digits that are hard to mix up (no I, L, O, U).
 _B32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
@@ -159,9 +161,11 @@ def rank_for(xp: int, scale: float = 1.0) -> str:
 
 
 def _encounter_weight(regions) -> int:
-    """Roughly how many right answers a perfect run of these regions takes."""
+    """Roughly how many right answers a perfect run of these regions takes.
+    A game counts like the riddle whose place it takes, so adding games to a
+    grade does not move its rank thresholds (a won game is extra XP)."""
     hits = {"riddle": 1, "fight": config.MONSTER_HITS, "boss": config.BOSS_HITS,
-            "task": TASK_XP_FACTOR}
+            "task": TASK_XP_FACTOR, "game": 1}
     total = 0
     for r in regions:
         for e in r["encounters"]:
@@ -216,6 +220,7 @@ class Feedback:
     rank_up: str = ""
     replay: bool = False
     is_task: bool = False
+    game_result: str = ""         # a game just ended: win | lose | tie
 
 
 class Game:
@@ -247,7 +252,7 @@ class Game:
         self.rank_scale = max(0.2, _encounter_weight(self.regions) / _FULL_WEIGHT)
         self.region_idx = 0
         self.enc_idx = 0
-        # map | region_intro | question | task | feedback | region_done |
+        # map | region_intro | question | task | game | feedback | region_done |
         # trial_done | story | defeat | victory
         self.phase = "map"
         self.mode = None           # "quest" or "trial" while inside a region
@@ -261,6 +266,8 @@ class Game:
         self.enc = None
         self.question = None
         self.task = None
+        self.match = None          # the game being played (games.py)
+        self.game_tip = ""         # the sage's tip after two misses in a game
         self.feedback = None
         self.input_error = ""
         self.qcount = 0
@@ -278,6 +285,7 @@ class Game:
         self._clock = time.monotonic
         self._asked_at = None      # when the current question/task appeared
         self._region_at = None     # when the current quest or trial began
+        self._game_at = None       # when the current game began
 
     # ------------------------------------------------------------------
     def _log(self, event, **data):
@@ -369,6 +377,7 @@ class Game:
     def _begin_encounter(self, healer=False):
         spec = story.HEALER if healer else self.region["encounters"][self.enc_idx]
         kind = spec["kind"]
+        self.match = None
         if kind == "task":
             topic = self.region["task_topic"]
             lo, hi = self.region.get("task_levels", (1, 5))
@@ -383,6 +392,11 @@ class Game:
             self.qcount += 1
             self._asked_at = self._clock()
             self.phase = "task"
+            return
+        if kind == "game":
+            self.enc = {"spec": spec, "kind": kind, "attempt": 0, "asked": 1,
+                        "potion": False, "monster_hp": 0, "monster_max": 0}
+            self._new_match()
             return
         hits = _hits(spec)
         self.enc = {
@@ -471,14 +485,15 @@ class Game:
 
     def leave_region(self):
         """Back to the map from inside a region. XP is kept, the quest is not."""
-        if self.phase not in ("region_intro", "question", "task", "feedback", "defeat"):
+        if self.phase not in ("region_intro", "question", "task", "game", "feedback",
+                              "defeat"):
             return
         if self.phase != "region_intro":     # from the intro: never went in
             self._log("region_left", stage=self.phase, encounter=self.enc_idx,
                       topic=self.question.topic if self.phase == "question" else None,
                       seconds=self._since(self._region_at))
         self._region_at = None
-        self.enc = self.question = self.task = self.feedback = None
+        self.enc = self.question = self.task = self.feedback = self.match = None
         self.input_error = ""
         self.hp = config.MAX_HP
         self.phase = "map"
@@ -686,6 +701,110 @@ class Game:
         self.phase = "task" if fb.retry else "feedback"
         return True
 
+    # --- games (games.py): a whole match against one of Zerix's creatures --
+    def _new_match(self):
+        topic = self.region["game_topic"]
+        tier = _clamp(self.tiers.get(topic, self.start_tier))
+        self.match = games.new(self.enc["spec"]["game"], tier, self.rng, topic)
+        self.question = self.task = self.feedback = None
+        self.input_error = ""
+        self.game_tip = ""
+        self.qcount += 1
+        self._asked_at = self._game_at = self._clock()
+        self.phase = "game"
+
+    def game_move(self, value) -> bool:
+        """Play a move in the game. Returns False, with input_error saying why,
+        if the move is not allowed."""
+        m = self.match
+        if self.phase != "game" or m is None:
+            return False
+        self.input_error = m.move(value)
+        if self.input_error:
+            return False
+        self.game_tip = ""
+        self._asked_at = self._clock()
+        if m.over:
+            self._finish_game()
+        return True
+
+    def game_answer(self, value) -> bool:
+        """Answer the game's math check: typed text (number, fraction), the
+        picked choice, an (each, left over) pair or the tapped numbers. A first
+        try counts toward the topic's level, like a riddle. Returns False if
+        the answer could not be read."""
+        m = self.match
+        if self.phase != "game" or m is None or m.check is None:
+            return False
+        c = m.check
+        if c.kind in ("number", "fraction"):
+            value = parse_answer(str(value))
+            if value is None:
+                like = " or a fraction like 3/4" if c.kind == "fraction" else ""
+                self.input_error = f"I couldn't read that. Type a number like 42{like}."
+                return False
+        elif c.kind == "pair":
+            try:
+                value = (int(value[0]), int(value[1]))
+            except (TypeError, ValueError, IndexError):
+                self.input_error = "Fill in both boxes with whole numbers."
+                return False
+        elif c.kind == "choice" and value not in c.choices:
+            self.input_error = "Pick one of the choices."
+            return False
+        self.input_error = ""
+        first = c.attempt == 0
+        given = games.show(c, value)
+        right, _ = m.answer(value)
+        change, sage = 0, False
+        if first and m.topic in self.topics:
+            change, sage = self._record(m.topic, right)
+            self.game_tip = self.tip(m.topic) if sage else ""
+        self._log("answer", kind="game", topic=m.topic, tier=m.tier, correct=right,
+                  attempt=1 if first else 2, seconds=self._since(self._asked_at),
+                  potion=False, task=False, change=change, sage=sage, damage=0,
+                  game=m.kind, question=str(c.prompt)[:300], given=given[:80],
+                  expected=games.show(c, c.answer)[:80])
+        self._asked_at = self._clock()
+        if m.over:
+            self._finish_game()
+        return True
+
+    def _finish_game(self):
+        """The game is over. A win (or a draw) pays GAME_XP_FACTOR times a
+        riddle's XP; a loss pays one riddle's XP for playing it through, and
+        the hero may ask for a rematch. Nothing is paid twice: a win after a
+        paid loss pays only the rest."""
+        m = self.match
+        won = m.result in ("win", "tie")
+        level = 2 if won else 1
+        worth = {0: 0, 1: config.XP_BASE * m.tier,
+                 2: config.XP_BASE * m.tier * GAME_XP_FACTOR}
+        paid = min(2, self.region_paid.get(self.enc_idx, 0))
+        old_rank = self.rank
+        fb = Feedback(correct=won, topic=m.topic, encounter_over=True,
+                      game_result=m.result)
+        fb.replay = paid >= level
+        if not fb.replay:
+            fb.xp = worth[level] - worth[paid]
+            self.region_paid[self.enc_idx] = level
+            if self.half:
+                fb.xp //= 2
+            self.xp += fb.xp
+        if self.rank != old_rank:
+            fb.rank_up = self.rank
+        self.feedback = fb
+        self._log("game_done", kind="game", topic=m.topic, tier=m.tier, game=m.kind,
+                  result=m.result, hero=m.hero, foe=m.foe,
+                  seconds=self._since(self._game_at))
+        self.phase = "feedback"
+
+    def rematch(self):
+        """After losing a game: play it again."""
+        fb = self.feedback
+        if self.phase == "feedback" and fb is not None and fb.game_result == "lose":
+            self._new_match()
+
     def _win_gem(self):
         key = self.region["key"]
         self.just_won = key not in self.done
@@ -767,7 +886,8 @@ class Game:
         intro, after a win or a defeat (those start from the map anyway)."""
         enc = self.enc
         fb = self.feedback if self.phase == "feedback" else None
-        if enc is None or self.phase not in ("question", "task", "feedback") or self.hp <= 0:
+        if (enc is None or self.phase not in ("question", "task", "game", "feedback")
+                or self.hp <= 0):
             return None
         encounters = self.region["encounters"]
         if enc["kind"] == "trial":
@@ -859,7 +979,8 @@ class Game:
         # Encounters before this one, and the hits on this monster, were paid.
         self.region_paid = self._paid.setdefault(key, {})
         for n in range(a):
-            self.region_paid[n] = max(self.region_paid.get(n, 0), _hits(encounters[n]) or 1)
+            done = _hits(encounters[n]) or (2 if encounters[n]["kind"] == "game" else 1)
+            self.region_paid[n] = max(self.region_paid.get(n, 0), done)
         self.enc_idx = a
         if a >= len(encounters):
             self._finish_quest()

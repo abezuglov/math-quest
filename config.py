@@ -55,6 +55,8 @@ TRIAL_QUESTIONS = 5   # riddles in a speed trial
 TRIAL_PASS = 4        # right answers needed to pass
 TRIAL_MIN_TIER = 3    # lowest riddle level when a trial is used to SKIP a quest
 TASK_XP_FACTOR = 2    # hands-on tasks pay this many times a riddle's XP
+GAME_XP_FACTOR = 3    # winning (or drawing) a game pays this many times a riddle's
+                      # XP; losing one pays a riddle's XP and offers a rematch
 
 # --- Fight length (right answers needed to win) -----------------------------
 MONSTER_HITS = 2

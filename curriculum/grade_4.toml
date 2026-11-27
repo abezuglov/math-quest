@@ -19,6 +19,8 @@ gem    = "Gem of Sums"
 topics = ["addition", "subtraction", "g4_place"]
 task   = "coins"
 task_topic = "addition"
+game   = "digits"
+game_topic = "g4_place"
 
 [[region]]
 key    = "mines"
@@ -27,6 +29,8 @@ gem    = "Gem of Times"
 topics = ["multiplication", "g4_factors", "g4_times_table"]
 task   = "multiples"
 task_topic = "multiplication"
+game   = "taxman"
+game_topic = "g4_factors"
   [[region.encounter]]
   slot  = 1
   intro = "I need to know how many lamps to light. Help me multiply."
@@ -44,6 +48,8 @@ gem    = "Gem of Shares"
 topics = ["division", "g4_convert", "g4_div_place"]
 task   = "share"
 task_topic = "division"
+game   = "leftovers"
+game_topic = "division"
   [[region.encounter]]
   slot  = 0
   intro = "My crew wants equal shares, and I've lost my numbers. Help me, sailor!"
@@ -70,6 +76,8 @@ gem    = "Gem of Parts"
 topics = ["fractions", "g4_decimals"]
 task   = "shade"
 task_topic = "fractions"
+game   = "whole"
+game_topic = "fractions"
   [[region.encounter]]
   slot  = 0
   intro = "I can't slice my pies fairly anymore! Help me with the pieces."

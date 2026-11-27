@@ -53,6 +53,17 @@ CSS = """
 .st-key-big_choices button {min-height:3.6rem;}
 .st-key-big_choices button p {font-size:1.6rem !important; font-weight:700;}
 .st-key-big_answer input {font-size:1.7rem !important;}
+.chip {display:inline-block; min-width:2.1em; text-align:center; padding:2px 6px;
+        margin:2px 1px; border-radius:999px; border:1px solid rgba(128,128,128,.5);
+        font-weight:600;}
+.chip.mine {background:rgba(230,190,60,.35);}
+.chip.foe {background:rgba(128,128,128,.25); opacity:.75;}
+table.digits {margin-top:8px; border-collapse:collapse;}
+table.digits th {font-size:.75rem; font-weight:600; padding:2px 6px; text-align:center;}
+table.digits td.slot {width:2.4em; height:2.2em; text-align:center; font-size:1.4rem;
+        font-weight:700; border:2px solid rgba(128,128,128,.5); border-radius:6px;}
+.spin {display:inline-block; font-size:2.2rem; padding:0 14px; border-radius:10px;
+       background:rgba(230,190,60,.3);}
 .mq-say {font-size:1.05rem; padding:6px 14px; border-radius:10px; cursor:pointer;
          border:2px solid rgba(128,128,128,.45); background:rgba(120,100,220,.13);
          color:inherit;}
@@ -61,8 +72,9 @@ CSS = """
 st.markdown(CSS, unsafe_allow_html=True)
 
 
-def focus(selector):
-    """Put the keyboard cursor on the answer box / Continue button."""
+def focus(selector, back=0):
+    """Put the keyboard cursor on the answer box / Continue button: the last
+    one on the page, or `back` before it (the first of two answer boxes)."""
     st.session_state["_focus_n"] = st.session_state.get("_focus_n", 0) + 1
     st.html(
         f"""<script>
@@ -72,7 +84,8 @@ def focus(selector):
             // On touch screens, don't pop the keyboard up on every question.
             if (window.matchMedia('(pointer: coarse)').matches) return;
             const els = document.querySelectorAll('{selector}');
-            if (els.length) els[els.length - 1].focus();
+            const el = els[els.length - 1 - {int(back)}];
+            if (el) el.focus();
           }} catch (e) {{}}
         }}, 200);
         </script>""",
@@ -320,7 +333,7 @@ def sidebar(g):
             if here and i == g.region_idx:
                 mark = "📍"
             st.markdown(f"{mark} {r['emoji']} {r['name']}")
-        if g.phase in ("region_intro", "question", "task", "feedback", "defeat"):
+        if g.phase in ("region_intro", "question", "task", "game", "feedback", "defeat"):
             st.button("⬅️ Back to the map", on_click=g.leave_region, key="side_leave",
                       help="Leave this place. You keep your XP.")
         st.markdown("### ⭐ Skill levels")
@@ -384,7 +397,8 @@ def npc_box(spec, line, enc=None):
         hearts = ("<div class='hearts'>" + "💜" * enc["monster_hp"]
                   + "🖤" * (enc["monster_max"] - enc["monster_hp"]) + "</div>")
     label = {"fight": "Monster", "boss": "BOSS", "healer": "Healer",
-             "task": "Hands-on task", "trial": "Speed trial"}.get(spec["kind"], "Friend")
+             "task": "Hands-on task", "trial": "Speed trial",
+             "game": "Game"}.get(spec["kind"], "Friend")
     st.markdown(
         f"""<div class="npc {'foe' if foe else ''}">
         <div class="face">{spec['emoji']}</div>
@@ -598,8 +612,174 @@ def task_screen(g):
             st.rerun()
 
 
+def chips(numbers, style=""):
+    """Numbers as little round tiles (HTML)."""
+    return " ".join(f"<span class='chip {style}'>{esc(n)}</span>" for n in numbers) or "–"
+
+
+def game_board(g):
+    """Draw the state of the game: what is on the table, the scores so far."""
+    m = g.match
+    who = m.info["short"]
+    if m.kind == "taxman":
+        note(f"🪙 On the table: {chips(m.board)}<br>"
+             f"🧒 Yours: {chips(m.mine, 'mine')}<br>"
+             f"{esc(m.info['emoji'])} {esc(who)}'s tax: {chips(m.taxed, 'foe')}")
+    elif m.kind == "leftovers":
+        note(f"📦 Crates in the pile: <b>{m.pile:,}</b><br>"
+             f"🃏 Cards left: {chips(m.cards)}")
+    elif m.kind == "digits":
+        def row(slots):
+            return "".join(f"<td class='slot'>{'' if d is None else d}</td>" for d in slots)
+        head = "".join(f"<th>{esc(m.place_name(i))}</th>" for i in range(m.k))
+        st.markdown(
+            f"<div class='note'>Round {m.round} of {m.MAX_ROUNDS} · the "
+            f"<b>{m.goal}</b> number wins<table class='digits'>"
+            f"<tr><th></th>{head}</tr><tr><th>🧒 You</th>{row(m.mine)}</tr>"
+            f"<tr><th>{esc(m.info['emoji'])} {esc(who)}</th>{row(m.theirs)}</tr>"
+            f"</table></div>", unsafe_allow_html=True)
+        if m.stage == "move":
+            st.markdown(f"<div class='question'>🎡 The wheel spins… "
+                        f"<span class='spin'>{m.digit}</span></div>",
+                        unsafe_allow_html=True)
+    elif m.kind == "whole":
+        cards = " + ".join(m.names)
+        total = f" = <b>{esc(m._as_den(m.total))}</b>" if m.stage == "move" else ""
+        note(f"Round {m.round} of {m.MAX_ROUNDS}<br>🃏 Your cards: "
+             f"<span class='ledger'>{esc(cards)}</span>{total}")
+    if m.kind in ("digits", "whole") and m.history:
+        st.caption(" · ".join(m.history))
+
+
+def game_move_controls(g):
+    m = g.match
+    key = f"gm_{g.qcount}_{m.step}"
+    if m.kind == "taxman":
+        st.markdown("**Take a number:**")
+        cols = st.columns(6)
+        for i, x in enumerate(m.board):
+            cols[i % 6].button(str(x), key=f"{key}_{x}", width="stretch",
+                               on_click=g.game_move, args=(x,))
+        st.caption("💡 " + m.strategy())
+    elif m.kind == "leftovers":
+        st.markdown("**Play a card:** share the pile on that many boats.")
+        cols = st.columns(len(m.cards) or 1)
+        for col, c in zip(cols, m.cards):
+            col.button(f"🃏 {c}", key=f"{key}_{c}", width="stretch",
+                       on_click=g.game_move, args=(c,))
+        st.caption("💡 " + m.strategy())
+    elif m.kind == "digits":
+        st.markdown(f"**Where does the {m.digit} go?**")
+        allowed = m.moves()
+        cols = st.columns(m.k)
+        for i, col in enumerate(cols):
+            if m.mine[i] is None:
+                col.button(m.place_name(i), key=f"{key}_{i}", width="stretch",
+                           disabled=i not in allowed, on_click=g.game_move, args=(i,))
+        if m.digit == 0:
+            st.caption("A number cannot start with 0.")
+        st.caption("💡 " + m.strategy())
+    elif m.kind == "whole":
+        a, b = st.columns(2)
+        a.button("Draw a card 🃏", key=f"{key}_draw", type="primary", width="stretch",
+                 on_click=g.game_move, args=("draw",))
+        b.button("Stop here ✋", key=f"{key}_stop", width="stretch",
+                 on_click=g.game_move, args=("stop",))
+        st.caption("💡 " + m.strategy())
+
+
+def game_check_controls(g):
+    m = g.match
+    c = m.check
+    key = f"gc_{g.qcount}_{m.step}"
+    st.markdown(f"<div class='question'>{rich(c.prompt)}</div>", unsafe_allow_html=True)
+    if c.attempt == 1:
+        note(f"🤔 Not quite.<br>💡 <b>Hint:</b> {esc(c.hint)}<br>Try once more.")
+    if g.game_tip:
+        note(f"🦉 <b>{story.SAGE_NAME} whispers:</b> {esc(g.game_tip)}")
+    if c.kind == "choice":
+        cols = st.columns(len(c.choices))
+        for col, choice in zip(cols, c.choices):
+            col.button(choice, key=f"{key}_{choice}", width="stretch",
+                       on_click=g.game_answer, args=(choice,))
+    elif c.kind == "set":
+        picked = st.pills("Tap to pick, tap again to put back", c.options,
+                          selection_mode="multi", key=key)
+        if st.button("Pay the tax ✅", type="primary", key=f"{key}_go"):
+            if not picked:
+                st.warning("Tap the factors you pay first.")
+            else:
+                g.game_answer(list(picked))
+                st.rerun()
+    else:
+        with st.form(key, clear_on_submit=True):
+            if c.kind == "pair":
+                left, right = st.columns(2)
+                one = left.text_input(c.labels[0], key=f"{key}_a", max_chars=8)
+                two = right.text_input(c.labels[1], key=f"{key}_b", max_chars=8)
+            else:
+                one = st.text_input("Your answer", key=f"{key}_a", max_chars=20)
+            sent = st.form_submit_button("Answer ✅", type="primary")
+        if sent:
+            g.game_answer((one, two) if c.kind == "pair" else one)
+            st.rerun()
+        focus('input[type="text"]', back=1 if c.kind == "pair" else 0)
+
+
+def game_screen(g):
+    m, enc = g.match, g.enc
+    spec, r = enc["spec"], g.region
+    st.caption(f"{r['emoji']} {r['name']}  ·  {g.label(m.topic)}  ·  "
+               f"🎲 {m.info['title']}, level {m.tier}")
+    npc_box(spec, spec["intro"] if m.step == 0 else "Your turn, hero!")
+    with st.expander(f"📜 How to play {m.info['title']}", expanded=m.step == 0):
+        st.markdown(m.rules())
+    st.markdown(f"**Score:** 🧒 You **{m.hero}** · {m.info['emoji']} {m.info['short']} "
+                f"**{m.foe}** ({m.info['score']})")
+    for line in m.news:
+        note(rich(line))
+    game_board(g)
+    if m.stage == "check":
+        game_check_controls(g)
+    else:
+        game_move_controls(g)
+    if g.input_error:
+        st.warning(g.input_error)
+
+
+def game_over(g):
+    """The feedback screen after a game."""
+    fb, m, spec = g.feedback, g.match, g.enc["spec"]
+    for line in m.news:
+        note(rich(line))
+    score = (f"You **{m.hero}**, {m.info['short']} **{m.foe}** ({m.info['score']})")
+    gain = "(XP already earned here)" if fb.replay else f"+{fb.xp} XP"
+    if fb.game_result == "win":
+        st.success(f"🏆 You win the game! {score}.  {gain}")
+    elif fb.game_result == "tie":
+        st.success(f"🤝 A draw! {score}. A draw counts as a win.  {gain}")
+    else:
+        st.error(f"Not this time. {score}.  {gain} for playing it through.")
+    if m.kind in ("digits", "whole") and m.history:
+        st.caption(" · ".join(m.history))
+    npc_box(spec, spec["win"] if fb.correct else spec["lose"])
+    if fb.rank_up:
+        st.success(f"🎖️ New rank: **{fb.rank_up}**!")
+        st.balloons()
+    if fb.game_result == "lose":
+        st.button("Rematch! 🎲", type="primary", on_click=g.rematch,
+                  help="Win it and you get the rest of the XP.")
+        st.button("Continue ➡️", on_click=g.advance)
+    else:
+        st.button("Continue ➡️", type="primary", on_click=g.advance)
+    focus('button[kind="primary"]')
+
+
 def feedback_screen(g):
     fb, enc = g.feedback, g.enc
+    if fb.game_result:
+        game_over(g)
+        return
     spec = enc["spec"]
     foe = enc["kind"] in ("fight", "boss")
     trial = enc["kind"] == "trial"
@@ -769,6 +949,7 @@ SCREENS = {
     "region_intro": region_intro,
     "question": question_screen,
     "task": task_screen,
+    "game": game_screen,
     "feedback": feedback_screen,
     "region_done": region_done,
     "trial_done": trial_done,

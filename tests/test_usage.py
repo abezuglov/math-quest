@@ -3,6 +3,7 @@ import pytest
 
 import usage
 from engine import Game
+from gamebot import game_step
 
 
 def answer_right(g):
@@ -17,9 +18,11 @@ def test_events_name_no_child_and_cover_a_quest():
     g._clock = lambda: next(ticks)
     g.choose_region(0)
     g.start_region()
-    while g.phase in ("question", "task", "feedback"):
+    while g.phase in ("question", "task", "game", "feedback"):
         if g.phase == "question":
             answer_right(g)
+        elif g.phase == "game":
+            game_step(g)
         elif g.phase == "task":
             g.submit_task(g.task.data.get("answer"))
             if g.phase == "task":            # no simple answer key: give up the task

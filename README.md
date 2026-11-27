@@ -23,7 +23,7 @@ every phase. The approach:
   many samples from each of the 400 question templates (75 topics, 6 grades) and
   reports wrong or ambiguous answers, choice questions with no right answer or
   several, negative numbers, and too many decimal places. It runs inside the
-  304 tests in `tests/`.
+  361 tests in `tests/`.
 - **Guardrails in the design.** Content files are data, not code: a small
   whitelisted expression evaluator reads them (no `eval`, imports or attribute
   access). Usage stats are anonymous by design, and a test checks that the hero's
@@ -168,7 +168,8 @@ The home screen is a **map**. The child picks any region in any order; Dragon's
 Peak opens when the other gems are won. Each region can be played two ways:
 
 - **Quest:** the full story. 3 friendly riddles, 2 monster fights, one hands-on
-  task and a boss. Kindergarten and 1st grade get shorter quests (4 and 5
+  task and a boss (in 4th grade, a game takes the place of the third riddle in
+  four regions). Kindergarten and 1st grade get shorter quests (4 and 5
   encounters, set in `config.py`), and a region whose grade file lists no
   hands-on task has none.
 - **Speed trial:** 5 quick riddles, 4 right wins the gem. For a child who already
@@ -197,6 +198,27 @@ pick coin bags that make an exact price, catch the multiples, share crates
 among boats with a slider, shade an equal fraction, build a garden with a given
 area and fence, and find the wrong sum in the Great Ledger (K and 1st get a
 gentler ledger with sums within 20). A miss gives a hint and a second try.
+
+**Games** (4th grade, one in each of four regions): the hero plays a whole
+match against one of Zerix's creatures. Most moves bring a math step to answer
+(a hint and a second try after a miss), and those steps count toward the skill
+level like riddles. Thinking about the math is what wins:
+
+| Region | Game | How it works | Math |
+|---|---|---|---|
+| Market Village | Biggest Number (vs. Rascal the Raccoon) | Both players place the same spun digits, one by one, in the places of a 3- to 6-digit number; best of three rounds (higher levels: some rounds the smallest wins). Each round ends with comparing the numbers, or rounding the winner at levels 4-5 | Place value, comparing, rounding (4.NBT.A.2-3) |
+| Multiplication Mines | Tax Collector (vs. Badger Grubb) | Take a number from 1-N, then tap its factors still on the table: Grubb takes them as tax. A number with no factor left cannot be taken; at the end Grubb gets the rest | Factors and primes (4.OA.B.4) |
+| Division Docks | Leftover Crates (vs. Pirate Polly) | Play a card 2-9, share the pile on that many boats, keep the remainder. Each move asks for the quotient and the remainder | Division with remainders (4.NBT.B.6) |
+| Fraction Forest | Closest to the Whole (vs. Fennel the Fox) | Draw fraction cards and type the new total each time; stop before going over 1 whole. Level 5 mixes tenths and hundredths | Adding fractions (4.NF.B.3, 4.NF.C.5) |
+
+Winning (or a draw) pays 3 times a riddle's XP (`GAME_XP_FACTOR` in
+`config.py`); a loss pays one riddle's XP for playing it through and offers a
+rematch. A game never costs health and never blocks the quest. In simulations,
+random play loses most games, and a player who thinks about the math wins most
+of them (Tax Collector: every time). The games are classic classroom
+games, adapted; the idea of adding them came from Ben Orlin's book *Math Games
+with Bad Drawings*. A grade file adds a game to a region with `game = ...`
+(see [curriculum/FORMAT.md](curriculum/FORMAT.md)).
 
 **Pictures:** dots, fraction bars, pies, rectangles, arrays, clocks, coins,
 number lines, shapes, tally charts, bar graphs, cubes and a coordinate grid are
@@ -271,6 +293,7 @@ reordering or deleting anything.
   (`python curriculum.py` checks them)
 - `questions.py` - the original 4th-grade generators and answer checking
 - `tasks.py` - the hands-on tasks
+- `games.py` - the games against Zerix's creatures
 - `pictures.py` - the drawings (map, scenes, math figures)
 - `story.py` - regions, characters, dialogue and story pages
 - `config.py` - teacher settings

@@ -1,0 +1,642 @@
+"""Games against Zerix's creatures: a whole match inside a quest. Pure Python.
+
+A game is played turn by turn on its own screen. The hero makes a MOVE (picks
+a number, a card, a place for a digit, draws or stops), and most moves bring a
+math CHECK the hero must answer (pay the factors, name the remainder, add the
+fractions, compare the numbers). A missed check gets a hint and one more try,
+like a riddle; then the right answer is shown and the game goes on.
+
+The rules are classic classroom and pencil-and-paper games, adapted so that
+the math the grade is learning is what wins:
+
+  taxman     Tax Collector (the old game "Taxman"): factors          4.OA.B.4
+  leftovers  Leftover Crates: division with remainders               4.NBT.B.6
+  digits     Biggest Number: place value, comparing, rounding        4.NBT.A.2-3
+  whole      Closest to the Whole: adding fractions                  4.NF.B.3, 4.NF.C.5
+
+The screen (app.py) reads `stage`, `moves()`, `check` and the fields of each
+game to draw it, and sends the hero's choices to `move()` and `answer()`.
+"""
+from __future__ import annotations
+
+import random
+from dataclasses import dataclass, field
+from fractions import Fraction
+
+from questions import fmt
+
+# The creature who plays each game, and how it talks. The engine puts these on
+# the quest encounter that the game takes over (story.build_region).
+GAMES = {
+    "taxman": {
+        "title": "Tax Collector",
+        "short": "Grubb", "score": "points",
+        "name": "Badger Grubb, the Tax Collector", "emoji": "🦡",
+        "intro": "Every number you take, I take its factors. That's the tax! "
+                 "Let's see who ends up richer.",
+        "win": "Grubb counts his pile twice. 'Hmph. You picked well. The tax was small.'",
+        "lose": "Grubb pats his heavy sack. 'All those factors add up, little hero!'",
+    },
+    "leftovers": {
+        "title": "Leftover Crates",
+        "short": "Polly", "score": "crates",
+        "name": "Pirate Polly", "emoji": "🦜",
+        "intro": "Squawk! We share the crates on the boats. Whatever is LEFT OVER, "
+                 "the sharer keeps. Most crates wins!",
+        "win": "Polly ruffles her feathers. 'Fair winds. You know your leftovers.'",
+        "lose": "Polly hops onto her pile of crates. 'Squawk! Mine, mine, mine!'",
+    },
+    "digits": {
+        "title": "Biggest Number",
+        "short": "Rascal", "score": "rounds won",
+        "name": "Rascal the Raccoon", "emoji": "🦝",
+        "intro": "We each build a number from the same spins of the wheel. Once a "
+                 "digit is placed, it stays! Best of three rounds.",
+        "win": "Rascal drops his digits. 'You put every digit in its place!'",
+        "lose": "Rascal juggles his digits. 'Big digits go in big places, friend!'",
+    },
+    "whole": {
+        "title": "Closest to the Whole",
+        "short": "Fennel", "score": "rounds won",
+        "name": "Fennel the Fox", "emoji": "🦊",
+        "intro": "We draw fraction cards and add them up. Get as close to 1 whole as "
+                 "you can, but go over and you're out! Best of three rounds.",
+        "win": "Fennel bows. 'You know just how big a whole is.'",
+        "lose": "Fennel swishes his tail. 'Sometimes the wise move is to stop!'",
+    },
+}
+
+PLACES = ["ones", "tens", "hundreds", "thousands", "ten thousands", "hundred thousands"]
+
+
+@dataclass
+class Check:
+    """The math the hero must answer before the game goes on."""
+    prompt: str
+    kind: str                 # number | fraction | choice | pair | set
+    answer: object            # Fraction | str | (int, int) | frozenset
+    hint: str
+    explanation: str
+    choices: list = field(default_factory=list)   # choice: the buttons
+    options: list = field(default_factory=list)   # set: the numbers to tap
+    labels: tuple = ()                            # pair: the two boxes
+    attempt: int = 0
+
+
+def same(check: Check, value) -> bool:
+    """Is `value` (already read: Fraction, str, pair or set) the right answer?"""
+    try:
+        if check.kind == "set":
+            return frozenset(int(v) for v in value) == check.answer
+        if check.kind == "pair":
+            return (int(value[0]), int(value[1])) == check.answer
+        if check.kind == "choice":
+            return value == check.answer
+        return Fraction(value) == check.answer
+    except (TypeError, ValueError, IndexError):
+        return False
+
+
+def show(check: Check, value) -> str:
+    """What the hero answered, in words."""
+    try:
+        if check.kind == "set":
+            picked = sorted(int(v) for v in value)
+            return ", ".join(str(p) for p in picked) if picked else "nothing"
+        if check.kind == "pair":
+            return f"{int(value[0])} and {int(value[1])}"
+        if check.kind == "choice":
+            return str(value)
+        return fmt(value)
+    except (TypeError, ValueError, IndexError):
+        return "that"
+
+
+class Match:
+    """One game. `stage` is 'move', 'check' or 'over'."""
+    kind = ""
+
+    def __init__(self, tier: int, rng: random.Random, topic: str = ""):
+        self.tier = max(1, min(5, int(tier)))
+        self.rng = rng
+        self.topic = topic
+        self.check: Check | None = None
+        self.news: list[str] = []      # what happened since the hero's last move
+        self.result: str | None = None  # win | lose | tie
+        self.step = 0                  # counts every move and answer (widget keys)
+        self.hero = 0                  # score: crates, coins or round wins
+        self.foe = 0
+
+    @property
+    def over(self):
+        return self.result is not None
+
+    @property
+    def stage(self):
+        if self.result:
+            return "over"
+        return "check" if self.check else "move"
+
+    @property
+    def info(self):
+        return GAMES[self.kind]
+
+    def moves(self):
+        return []
+
+    def move(self, value) -> str:
+        """Play a move. Returns "" or why the move is not allowed."""
+        if self.stage != "move":
+            return "Wait for your turn."
+        if value not in self.moves():
+            return "That move is not allowed."
+        self.step += 1
+        self.news = []
+        return self._move(value) or ""
+
+    def answer(self, value) -> tuple[bool, bool]:
+        """Answer the check. Returns (right, finished): a first miss is not
+        finished, it gets a hint and one more try."""
+        c = self.check
+        if self.stage != "check":
+            return False, False
+        self.step += 1
+        right = same(c, value)
+        if not right and c.attempt == 0:
+            c.attempt = 1
+            return False, False
+        self.check = None
+        self.news = []
+        if not right:
+            self.news.append(f"The answer is {show(c, c.answer)}. {c.explanation}")
+        self._after_check(right, c)
+        return right, True
+
+    def _end(self):
+        self.result = ("win" if self.hero > self.foe else
+                       "lose" if self.hero < self.foe else "tie")
+
+    # game rules ------------------------------------------------------
+    def _move(self, value):
+        raise NotImplementedError
+
+    def _after_check(self, right, check):
+        raise NotImplementedError
+
+    def rules(self) -> str:
+        raise NotImplementedError
+
+    def strategy(self) -> str:
+        """A strategy tip for the hint box."""
+        return ""
+
+
+# ---------------------------------------------------------------------------
+def factors(n: int) -> list[int]:
+    return [d for d in range(1, n + 1) if n % d == 0]
+
+
+class Taxman(Match):
+    """Numbers 1..N. Take a number and the collector takes all its factors
+    that are still on the board. A number with no factor left on the board
+    cannot be taken. When no number can be taken, the collector gets the rest."""
+    kind = "taxman"
+    SIZE = {1: 10, 2: 12, 3: 15, 4: 18, 5: 20}
+
+    def __init__(self, tier, rng, topic=""):
+        super().__init__(tier, rng, topic)
+        self.n = self.SIZE[self.tier]
+        self.board = list(range(1, self.n + 1))
+        self.mine: list[int] = []
+        self.taxed: list[int] = []
+        self.picked: int | None = None
+
+    def rules(self):
+        return (f"The numbers 1 to {self.n} are on the table. Take a number: it is "
+                "yours. Then pay the tax: tap every factor of your number that is "
+                "still on the table, and Grubb takes them. You may only take a "
+                "number that has a factor left to pay. When no number can be "
+                "taken, Grubb gets everything left. The bigger total wins.")
+
+    def strategy(self):
+        return ("Before you take a number, add up the factors you would pay. Take "
+                "the number where you keep a lot and pay a little.")
+
+    def owed(self, x):
+        return [d for d in factors(x)[:-1] if d in self.board]
+
+    def moves(self):
+        return [x for x in self.board if self.owed(x)]
+
+    def why_not(self, x):
+        """Why x cannot be taken (for the screen), or ""."""
+        if x not in self.board:
+            return f"{x} is not on the table any more."
+        if x == 1:
+            return "1 has no factor smaller than itself, so there is no tax to pay."
+        return (f"Every factor of {x} smaller than {x} is gone "
+                f"({', '.join(str(d) for d in factors(x)[:-1])}), so there is no "
+                f"tax to pay. You may only take a number that pays a tax.")
+
+    def move(self, value):
+        if self.stage == "move" and value in self.board and value not in self.moves():
+            return self.why_not(value)
+        return super().move(value)
+
+    def _move(self, x):
+        self.board.remove(x)
+        self.mine.append(x)
+        self.hero += x
+        self.picked = x
+        owed = self.owed(x)
+        f = factors(x)
+        pairs = " = ".join(f"{a} × {x // a}" for a in f if a <= x // a)
+        self.check = Check(
+            f"You took **{x}**. Pay the tax: tap every factor of {x} that is still "
+            f"on the table.", "set", frozenset(owed),
+            f"A factor of {x} divides {x} with nothing left over. Try {pairs}.",
+            f"{x} = {pairs}. Its factors are {', '.join(map(str, f))}. "
+            f"Still on the table: {', '.join(map(str, owed))}.",
+            options=list(self.board))
+
+    def _after_check(self, right, check):
+        owed = sorted(check.answer)
+        for d in owed:
+            self.board.remove(d)
+            self.taxed.append(d)
+        tax = sum(owed)
+        self.foe += tax
+        self.news.append(f"Grubb takes {', '.join(map(str, owed))} as tax "
+                         f"(+{tax} for Grubb). You keep {self.picked}.")
+        if not self.moves():
+            rest = list(self.board)
+            if rest:
+                self.news.append(
+                    "No number left on the table has a factor to pay with. Grubb "
+                    f"sweeps up the rest: {', '.join(map(str, rest))} "
+                    f"(+{sum(rest)} for Grubb).")
+                self.taxed += rest
+                self.foe += sum(rest)
+                self.board = []
+            self._end()
+
+
+# ---------------------------------------------------------------------------
+class Leftovers(Match):
+    """A pile of crates and the cards 2 to 9. On your turn, play a card: share
+    the pile equally on that many boats. You keep the crates left over; the
+    rest stays in the pile. Each card is played once. Most crates wins."""
+    kind = "leftovers"
+    PILE = {1: (25, 45), 2: (40, 80), 3: (60, 99), 4: (100, 250), 5: (250, 999)}
+    GREEDY = {1: 0.3, 2: 0.45, 3: 0.6, 4: 0.75, 5: 0.9}   # how often Polly plays her best
+
+    def __init__(self, tier, rng, topic=""):
+        super().__init__(tier, rng, topic)
+        lo, hi = self.PILE[self.tier]
+        self.start = self.pile = rng.randint(lo, hi)
+        self.cards = list(range(2, 10))
+        self.card: int | None = None
+
+    def rules(self):
+        return ("Take turns playing one of the cards 2 to 9. Share the crates "
+                "equally on that many boats: the crates LEFT OVER are yours, the "
+                "rest stay in the pile. Each card can be played only once. When "
+                "the cards run out, the most crates wins.")
+
+    def strategy(self):
+        return ("Try each card in your head: which one leaves the most crates over? "
+                "And remember: after you share, the pile is a multiple of your card.")
+
+    def moves(self):
+        return list(self.cards) if self.pile else []
+
+    def _move(self, d):
+        self.cards.remove(d)
+        self.card = d
+        q, r = divmod(self.pile, d)
+        if q:
+            why = (f"{d} × {q} = {q * d}, so each boat gets {q}, and "
+                   f"{self.pile} − {q * d} = {r} left over.")
+        else:
+            why = (f"{self.pile} is less than {d}, so each boat gets 0 and all "
+                   f"{r} are left over.")
+        self.check = Check(
+            f"Share **{self.pile}** crates equally on **{d}** boats. How many crates "
+            f"go on each boat, and how many are left over?", "pair", (q, r),
+            f"Find the biggest multiple of {d} that is not more than {self.pile}.",
+            why, labels=("Crates on each boat", "Crates left over"))
+
+    def _share(self, d):
+        q, r = divmod(self.pile, d)
+        self.pile -= r
+        return q, r
+
+    def _after_check(self, right, check):
+        d = self.card
+        q, r = self._share(d)
+        if right:
+            self.hero += r
+            self.news.append(f"{self.pile + r} ÷ {d} = {q} R {r}. You keep {r} "
+                             f"crate{'s' * (r != 1)}.")
+        else:
+            self.foe += r
+            self.news.append(f"Polly swoops in and grabs the {r} leftover "
+                             f"crate{'s' * (r != 1)}!" if r else
+                             "Nothing was left over, so Polly gets nothing.")
+        if self.cards and self.pile:
+            self._polly()
+        if not self.cards or not self.pile:
+            self._end()
+
+    def _polly(self):
+        if self.rng.random() < self.GREEDY[self.tier]:
+            best = max(self.pile % c for c in self.cards)
+            d = self.rng.choice([c for c in self.cards if self.pile % c == best])
+        else:
+            d = self.rng.choice(self.cards)
+        self.cards.remove(d)
+        before = self.pile
+        q, r = self._share(d)
+        self.foe += r
+        self.news.append(f"Polly plays {d}: {before} ÷ {d} = {q} R {r}. Polly keeps "
+                         f"{r} crate{'s' * (r != 1)}.")
+
+
+# ---------------------------------------------------------------------------
+class Digits(Match):
+    """Both players build a number from the same spins of a 0-9 wheel. After
+    each spin, put the digit in an empty place of your number; it stays there.
+    A number cannot start with 0. The goal of the round is the biggest number
+    (higher levels: some rounds the smallest). Best of three rounds."""
+    kind = "digits"
+    SLOTS = {1: 3, 2: 4, 3: 5, 4: 6, 5: 6}
+    CAREFUL = {1: 0.5, 2: 0.6, 3: 0.75, 4: 0.85, 5: 0.9}   # how often Rascal plays well
+    WINS_NEEDED = 2
+    MAX_ROUNDS = 3
+
+    def __init__(self, tier, rng, topic=""):
+        super().__init__(tier, rng, topic)
+        self.k = self.SLOTS[self.tier]
+        self.round = 0
+        self.history: list[str] = []
+        self._new_round()
+
+    def rules(self):
+        return ("The wheel spins a digit from 0 to 9. You and Rascal both get it, and "
+                "each of you puts it in an empty place of your own number. Once it is "
+                "placed it cannot move, and a number cannot start with 0. When the "
+                "numbers are full, the winner of the round has the biggest number "
+                "(or the smallest, when the round says so). Win two rounds to win.")
+
+    def strategy(self):
+        if self.goal == "smallest":
+            return "For the smallest number, small digits go in the big places."
+        return ("Big digits belong in the big places. A middle digit like 4 or 5? "
+                "Keep the very biggest place free for a bigger spin.")
+
+    def _new_round(self):
+        self.round += 1
+        self.goal = ("smallest" if self.tier >= 4 and self.round % 2 == 0 else "biggest")
+        self.mine = [None] * self.k        # index 0 is the biggest place
+        self.theirs = [None] * self.k
+        self._spin()
+
+    def _spin(self):
+        last = self.mine.count(None) == 1
+        self.digit = self.rng.randint(1 if last else 0, 9)   # never a 0 for the last place
+
+    def place_name(self, i):
+        return PLACES[self.k - 1 - i]
+
+    @staticmethod
+    def value(slots):
+        return int("".join(str(d) for d in slots))
+
+    def moves(self):
+        return [i for i, d in enumerate(self.mine)
+                if d is None and not (i == 0 and self.digit == 0)]
+
+    def _rascal_slot(self):
+        free = [i for i, d in enumerate(self.theirs) if d is None]
+        ok = [i for i in free if not (i == 0 and self.digit == 0)]
+        if self.rng.random() >= self.CAREFUL[self.tier]:
+            return self.rng.choice(ok)
+        share = (9 - self.digit) / 9 if self.goal == "biggest" else self.digit / 9
+        i = free[round(share * (len(free) - 1))]
+        return i if i in ok else ok[-1] if self.goal == "biggest" else ok[0]
+
+    def _move(self, i):
+        d = self.digit
+        self.mine[i] = d
+        j = self._rascal_slot()
+        self.theirs[j] = d
+        self.news.append(f"You put {d} in the {self.place_name(i)} place. Rascal puts "
+                         f"it in the {self.place_name(j)} place.")
+        if None in self.mine:
+            self._spin()
+            return
+        a, b = self.value(self.mine), self.value(self.theirs)
+        if a == b:
+            self.news.append(f"Both numbers are {a:,}. This round is a draw!")
+            self._finish_round(0)
+            return
+        word = "greater" if self.goal == "biggest" else "smaller"
+        best = max(a, b) if self.goal == "biggest" else min(a, b)
+        if self.tier >= 4 and self.goal == "biggest":
+            unit = 1000 if self.tier == 4 else 10000
+            name = f"{unit:,}"
+            rounded = (best + unit // 2) // unit * unit
+            self.check = Check(
+                f"Your number: **{a:,}**. Rascal's: **{b:,}**. The bigger one is "
+                f"{best:,}. Round {best:,} to the nearest {name}.", "number",
+                Fraction(rounded),
+                f"Look at the digit just right of the {PLACES[len(name.replace(',', '')) - 1]} "
+                f"place. 5 or more rounds up.",
+                f"{best:,} is between {best // unit * unit:,} and "
+                f"{best // unit * unit + unit:,}. It is closer to {rounded:,}"
+                + (" (halfway rounds up)" if best % unit == unit // 2 else "") + ".")
+        else:
+            first = next(p for p in range(self.k) if self.mine[p] != self.theirs[p])
+            self.check = Check(
+                f"Your number: **{a:,}**. Rascal's: **{b:,}**. Which number is {word}?",
+                "choice", f"{best:,}",
+                "Compare the digits from the left, one place at a time.",
+                f"Both numbers have {self.k} digits. The first place where they differ "
+                f"is the {self.place_name(first)} place: {self.mine[first]} and "
+                f"{self.theirs[first]}. So {best:,} is {word}.",
+                choices=[f"{a:,}", f"{b:,}"])
+        self._round_numbers = (a, b, best)
+
+    def _after_check(self, right, check):
+        a, b, best = self._round_numbers
+        self._finish_round(1 if best == a else -1)
+
+    def _finish_round(self, who):
+        a, b = self.value(self.mine), self.value(self.theirs)
+        if who > 0:
+            self.hero += 1
+            self.news.append(f"You win round {self.round} with {a:,}!")
+        elif who < 0:
+            self.foe += 1
+            self.news.append(f"Rascal wins round {self.round} with {b:,}.")
+        self.history.append(f"Round {self.round} ({self.goal} wins): you {a:,}, "
+                            f"Rascal {b:,}")
+        if (max(self.hero, self.foe) >= self.WINS_NEEDED
+                or self.round >= self.MAX_ROUNDS):
+            self._end()
+        else:
+            self._new_round()
+            self.news.append(f"Round {self.round}: the **{self.goal}** number wins.")
+
+
+# ---------------------------------------------------------------------------
+class Whole(Match):
+    """Draw fraction cards and add them up. Stop when you like; over 1 whole
+    is out. Then the fox draws until it is close to 1. The bigger total that
+    is not over 1 wins the round; both over is a draw. Best of three rounds."""
+    kind = "whole"
+    DEN = {1: 4, 2: 6, 3: 8, 4: 10, 5: 100}
+    WINS_NEEDED = 2
+    MAX_ROUNDS = 3
+
+    def __init__(self, tier, rng, topic=""):
+        super().__init__(tier, rng, topic)
+        self.den = self.DEN[self.tier]
+        self.round = 0
+        self.history: list[str] = []
+        self._new_round()
+
+    def rules(self):
+        return ("You get a fraction card. Draw more cards and add them up, or stop "
+                "when you are close to 1 whole. Go over 1 whole and you lose the "
+                "round! When you stop, Fennel draws his cards. Closer to 1 wins the "
+                "round. Win two rounds to win.")
+
+    def strategy(self):
+        return ("How much is still missing to make 1 whole? If it is smaller than "
+                "most cards, it may be time to stop.")
+
+    def card_text(self, c):
+        return f"{c.numerator}/{c.denominator}" if c.denominator != 1 else str(c)
+
+    def _card(self):
+        if self.den == 100:            # tenths and hundredths (4.NF.C.5)
+            if self.rng.random() < 0.5:
+                k = self.rng.randint(1, 4)
+                return Fraction(k, 10), (lambda c: f"{k}/10")
+            n = self.rng.choice([x for x in range(5, 41) if x % 10])
+            return Fraction(n, 100), (lambda c: f"{n}/100")
+        n = self.rng.randint(1, self.den // 2)
+        return Fraction(n, self.den), (lambda c, n=n: f"{n}/{self.den}")
+
+    def _new_round(self):
+        self.round += 1
+        self.cards, self.names = [], []
+        self.fox, self.fox_names = [], []
+        self._draw()           # the first card is free: no sum to work out yet
+
+    def _draw(self):
+        c, name = self._card()
+        self.cards.append(c)
+        self.names.append(name(c))
+        return c
+
+    @property
+    def total(self):
+        return sum(self.cards, Fraction(0))
+
+    def moves(self):
+        return ["draw", "stop"]
+
+    def _move(self, what):
+        if what == "stop":
+            self._fox_turn()
+            return
+        before = self.total
+        c = self._draw()
+        name = self.names[-1]
+        old = self._as_den(before)
+        if self.den == 100:
+            hint = ("Turn tenths into hundredths first: 1/10 = 10/100. Then add the "
+                    "hundredths.")
+            expl = (f"{old} + {name} = {self._as_den(before + c)}"
+                    + (f" (because {name} = {self._as_den(c)})" if c.denominator == 10 else "")
+                    + ".")
+        else:
+            hint = "Same bottom number: add the top numbers, keep the bottom number."
+            expl = f"{old} + {name} = {self._as_den(before + c)}."
+        self.check = Check(
+            f"You had **{old}**. You drew **{name}**. What is your total now? "
+            f"(type a fraction like 5/{self.den}"
+            + (" or a decimal like 0.65" if self.den == 100 else "") + ")",
+            "fraction", self.total, hint, expl)
+
+    def _as_den(self, x):
+        n = x * self.den
+        return f"{int(n)}/{self.den}" if n.denominator == 1 else fmt(x)
+
+    def _after_check(self, right, check):
+        t = self.total
+        if t > 1:
+            self.news.append(f"{self._as_den(t)} is more than 1 whole "
+                             f"({self.den}/{self.den}). You are over! Now Fennel "
+                             "plays. If he goes over too, the round is a draw.")
+            self._fox_turn()
+        elif t == 1:
+            self.news.append(f"{self._as_den(t)} is exactly 1 whole! You stop there.")
+            self._fox_turn()
+        else:
+            missing = 1 - t
+            self.news.append(f"You have {self._as_den(t)}. To make 1 whole you are "
+                             f"missing {self._as_den(missing)}.")
+
+    def _fox_turn(self):
+        stop_at = Fraction(3, 4)
+        while sum(self.fox, Fraction(0)) < stop_at:
+            c, name = self._card()
+            self.fox.append(c)
+            self.fox_names.append(name(c))
+        mine, his = self.total, sum(self.fox, Fraction(0))
+        shown = " + ".join(self.fox_names)
+        self.news.append(f"Fennel draws {shown} = {self._as_den(his)}.")
+        if mine > 1 and his > 1:
+            self.news.append("Fennel is over 1 whole too. This round is a draw!")
+            self._finish_round(0)
+        elif mine > 1:
+            self.news.append("Fennel is not over, so he wins this round.")
+            self._finish_round(-1)
+        elif his > 1:
+            self.news.append("That is more than 1 whole. Fennel is over!")
+            self._finish_round(1)
+        elif mine == his:
+            self.news.append("You both have the same. This round is a draw!")
+            self._finish_round(0)
+        else:
+            self.news.append(f"Your {self._as_den(mine)} is "
+                             f"{'closer to' if mine > his else 'further from'} 1 whole "
+                             f"than Fennel's {self._as_den(his)}.")
+            self._finish_round(1 if mine > his else -1)
+
+    def _finish_round(self, who):
+        if who > 0:
+            self.hero += 1
+            self.news.append(f"You win round {self.round}!")
+        elif who < 0:
+            self.foe += 1
+        self.history.append(f"Round {self.round}: you {self._as_den(self.total)}, "
+                            f"Fennel {self._as_den(sum(self.fox, Fraction(0)))}")
+        if (max(self.hero, self.foe) >= self.WINS_NEEDED
+                or self.round >= self.MAX_ROUNDS):
+            self._end()
+        else:
+            self._new_round()
+            self.news.append(f"Round {self.round}: your first card is "
+                             f"{self.names[0]}.")
+
+
+KINDS = {"taxman": Taxman, "leftovers": Leftovers, "digits": Digits, "whole": Whole}
+assert set(KINDS) == set(GAMES)
+
+
+def new(kind: str, tier: int, rng: random.Random | None = None, topic: str = "") -> Match:
+    return KINDS[kind](tier, rng or random.Random(), topic)

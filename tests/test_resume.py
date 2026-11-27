@@ -6,10 +6,14 @@ import pytest
 import config
 import curriculum
 from engine import Game
+from gamebot import game_step
 
 
 def answer(g, right=True):
-    """Answer the question or task on screen, right or wrong."""
+    """Answer the question, task or game on screen, right or wrong."""
+    if g.phase == "game":
+        game_step(g, right)
+        return
     if g.phase == "task":
         d = g.task.data
         if g.task.kind in ("coins", "multiples"):
