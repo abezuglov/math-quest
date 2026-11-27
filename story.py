@@ -90,7 +90,7 @@ REGIONS = [
         "outro": "The Tally Troll drops the Gem of Sums. Price signs all over the "
                  "market flicker back to life!",
         "memory": "Baker Bramble wipes her hands. 'My great-granny told me a dragon once "
-                  "ran the big scales at this market. Ember, her name was. Granny "
+                  "ran the big scales at this market. Ember, her name was. Great-granny "
                   "said she was very fair. I wonder where the dragons all went.'",
         "encounters": [
             {"kind": "riddle", "name": "Baker Bramble", "emoji": "🥖",

@@ -89,7 +89,8 @@ grade) and `final = true` (it opens when the other five gems are won).
   `taxman` (Tax Collector: take a number, pay its factors), `leftovers`
   (Leftover Crates: keep the remainder when you share), `digits` (Biggest
   Number: place spun digits, then compare or round), `whole` (Closest to the
-  Whole: add fraction cards, get close to 1). `game_topic` says which topic's
+  Whole: add fraction cards, get close to 1), `sieve` (Sand Sieve: play a
+  card from 2 to 9 and catch its multiples; the primes are what is left). `game_topic` says which topic's
   level the game is played at and which topic's stats its math steps count
   for. The rules are written for 4th grade (level 5 of `whole` uses tenths
   and hundredths), so check that they fit before adding a game to another
