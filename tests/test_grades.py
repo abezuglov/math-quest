@@ -174,6 +174,13 @@ def test_adding_a_topic_at_the_end_keeps_old_codes_valid():
     assert len(long.replace("-", "")) == 24 and len(short.replace("-", "")) == 16
 
 
+def test_a_topic_missing_from_a_young_code_starts_at_the_grades_level():
+    topics = list(curriculum.grade("K").topics)
+    short = encode_code("K", [False] * 6, [4], 0, 0)             # holds only the first topic
+    g = Game.from_code("Kit", short)
+    assert [g.tiers[t] for t in topics] == [4] + [config.START_TIER_BY_GRADE["K"]] * (len(topics) - 1)
+
+
 def test_a_typo_in_the_grade_letter_is_caught():
     code = Game("Ivy", "4", seed=1).to_code()
     for other in curriculum.load_all():

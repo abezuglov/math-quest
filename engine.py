@@ -914,12 +914,12 @@ class Game:
         grade, gems, levels, xp, beats = decoded
         content = curriculum.grade(grade)
         topics = list(content.topics)
+        g = cls(name, grade, seed)
         # A topic added to the end of the file after the code was made starts
-        # at the usual level; extra levels for topics since removed are dropped.
-        levels = (levels + [config.START_TIER] * len(topics))[:len(topics)]
+        # at the grade's usual level; extra levels for topics since removed are dropped.
+        levels = (levels + [g.start_tier] * len(topics))[:len(topics)]
         tiers = dict(zip(topics, levels))
         done = {r["key"] for r, won in zip(content.regions, gems) if won}
-        g = cls(name, grade, seed)
         g.xp = xp
         g.tiers = {t: _clamp(tiers[t]) for t in g.topics}
         g.best_tiers = dict(g.tiers)
