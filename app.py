@@ -642,6 +642,11 @@ def game_board(g):
             st.markdown(f"<div class='question'>🎡 The wheel spins… "
                         f"<span class='spin'>{m.digit}</span></div>",
                         unsafe_allow_html=True)
+    elif m.kind == "sieve":
+        note(f"⏳ On the table: {chips(m.board)}<br>"
+             f"🧒 Your cards: {chips(m.hand)} · stones: {chips(m.mine, 'mine')}<br>"
+             f"{esc(m.info['emoji'])} {esc(who)}'s cards: {chips(m.foe_hand)} · "
+             f"stones: {chips(m.caught, 'foe')}")
     elif m.kind == "whole":
         cards = " + ".join(m.names)
         total = f" = <b>{esc(m._as_den(m.total))}</b>" if m.stage == "move" else ""
@@ -661,10 +666,13 @@ def game_move_controls(g):
             cols[i % 6].button(str(x), key=f"{key}_{x}", width="stretch",
                                on_click=g.game_move, args=(x,))
         st.caption("💡 " + m.strategy())
-    elif m.kind == "leftovers":
-        st.markdown("**Play a card:** share the pile on that many boats.")
-        cols = st.columns(len(m.cards) or 1)
-        for col, c in zip(cols, m.cards):
+    elif m.kind in ("leftovers", "sieve"):
+        cards = m.cards if m.kind == "leftovers" else m.hand
+        st.markdown("**Play a card:** share the pile on that many boats."
+                    if m.kind == "leftovers" else
+                    "**Play a card:** catch its multiples on the table.")
+        cols = st.columns(len(cards) or 1)
+        for col, c in zip(cols, cards):
             col.button(f"🃏 {c}", key=f"{key}_{c}", width="stretch",
                        on_click=g.game_move, args=(c,))
         st.caption("💡 " + m.strategy())
@@ -705,9 +713,12 @@ def game_check_controls(g):
     elif c.kind == "set":
         picked = st.pills("Tap to pick, tap again to put back", c.options,
                           selection_mode="multi", key=key)
-        if st.button("Pay the tax ✅", type="primary", key=f"{key}_go"):
+        tax = m.kind == "taxman"
+        if st.button("Pay the tax ✅" if tax else "Catch them ✅", type="primary",
+                     key=f"{key}_go"):
             if not picked:
-                st.warning("Tap the factors you pay first.")
+                st.warning("Tap the factors you pay first." if tax else
+                           "Tap the multiples you catch first.")
             else:
                 g.game_answer(list(picked))
                 st.rerun()

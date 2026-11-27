@@ -764,7 +764,7 @@ class Game:
                   attempt=1 if first else 2, seconds=self._since(self._asked_at),
                   potion=False, task=False, change=change, sage=sage, damage=0,
                   game=m.kind, question=str(c.prompt)[:300], given=given[:80],
-                  expected=games.show(c, c.answer)[:80])
+                  expected=(c.shown or games.show(c, c.answer))[:80])
         self._asked_at = self._clock()
         if m.over:
             self._finish_game()
@@ -892,7 +892,7 @@ class Game:
         encounters = self.region["encounters"]
         if enc["kind"] == "trial":
             a, b, flag = enc["asked"] - (0 if fb else 1), enc["right"], ""
-        elif fb and fb.encounter_over:            # this one is done: the next one
+        elif fb and fb.encounter_over and fb.game_result != "lose":   # done: the next one
             healer = enc["kind"] == "healer"
             a = self.enc_idx + (0 if healer else 1)
             flag = "h" if a < len(encounters) and self._healer_before(a, healer) else ""
@@ -901,7 +901,7 @@ class Game:
             a, b, flag = self.enc_idx, 0, "hm" if enc["attempt"] == 1 else "h"
         else:
             a, b = self.enc_idx, enc["monster_hp"]
-            flag = "m" if enc["attempt"] == 1 else ""
+            flag = "m" if enc["attempt"] == 1 else "l" if fb and fb.game_result == "lose" else ""
         topics = list(self.content.topics)
         t = self.last_topic
         wrong = f"{topics.index(t)}-{self.wrong_run[t]}" \
@@ -937,7 +937,7 @@ class Game:
         topics = list(self.content.topics)
         i = next((n for n, r in enumerate(self.regions) if r["key"] == key), None)
         if (v != self._PLACE_VERSION or grade != self.grade or i is None or mode not in ("q", "t")
-                or flag not in ("", "m", "h", "hm") or replay != (key in self.done)
+                or flag not in ("", "m", "h", "hm", "l") or replay != (key in self.done)
                 or not 0 < hp <= config.MAX_HP or not 0 <= defeats <= 50
                 or not 0 <= streak <= 10_000 or self.status(i) == "locked"
                 or not 0 <= misses < config.DOWN_AFTER
@@ -958,7 +958,8 @@ class Game:
                 bad = kind not in ("fight", "boss") or b != 0
             else:
                 bad = not (1 <= b <= hits) if hits else b != 0
-            if bad or (flag == "m" and kind not in ("riddle", "task")):
+            if (bad or (flag == "m" and kind not in ("riddle", "task"))
+                    or (flag == "l" and kind != "game")):
                 return False
         # It all fits: go in.
         self.region_idx = i
@@ -981,6 +982,8 @@ class Game:
         for n in range(a):
             done = _hits(encounters[n]) or (2 if encounters[n]["kind"] == "game" else 1)
             self.region_paid[n] = max(self.region_paid.get(n, 0), done)
+        if flag == "l":                 # a lost game: the loss was paid, a rematch next
+            self.region_paid[a] = max(self.region_paid.get(a, 0), 1)
         self.enc_idx = a
         if a >= len(encounters):
             self._finish_quest()

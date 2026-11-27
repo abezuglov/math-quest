@@ -156,6 +156,16 @@ tip      = "Line up the places. Add ones, then tens, then hundreds, carrying whe
   hint    = "Add two numbers first, then the third."
   explain = "{a} + {b} = {a + b}, and {a + b} + {c} = {answer}."
 
+  # The first step of Zerix's 1089 trick (Perelman, "Figures for Fun").
+  [[topic.question]]
+  levels  = [3, 4, 5]
+  vars    = { gap = "randint(2, 8)", c = "randint(1, 9 - gap)", a = "c + gap", b = "randint(0, 9)", n = "100 * a + 10 * b + c", r = "100 * c + 10 * b + a" }
+  text    = "Zerix's magic trick! Take **{n|plain}** and turn it around: {r|plain}. Now take the smaller number from the bigger one. What do you get?"
+  answer  = "n - r"
+  hint    = "{n|plain} is bigger, so work out {n|plain} − {r|plain}. Start with the ones: you will need to regroup."
+  explain = "{n|plain} − {r|plain} = {answer}."
+  wrong   = [["101 * (a - c)", "In the ones, {c} − {a} does not work, so regroup: take a ten and make it {10 + c} − {a}. Then the tens change too."]]
+
 [[topic]]
 id       = "g3_round"
 label    = "Rounding"
@@ -725,6 +735,16 @@ tip      = "Grams for light things, kilograms for heavy ones. Liters measure liq
   answer  = "q"
   hint    = "{d} × ? = {d * q}"
   explain = "{d * q} ÷ {d} = {answer} grams."
+
+  # Weighing without weights (Perelman, after Barry Pain).
+  [[topic.question]]
+  levels  = [3, 4, 5]
+  vars    = { A = "randstep(100, 500, [0, 0, 100, 50, 10][L - 1])", B = "randstep(A + 100, 900, [0, 0, 100, 50, 10][L - 1])" }
+  text    = "The numbers have vanished from the grocer's weights! The grocer only knows that a jar weighs {A} grams and a stone weighs {B} grams.\nFirst, flour on one pan balances the jar. Then that flour goes on one pan and the stone on the other. **How many grams of flour must the grocer add to balance the stone?**"
+  answer  = "B - A"
+  hint    = "The flour pan has {A} grams. The stone has {B} grams. How much more does the flour pan need?"
+  explain = "{B} − {A} = {answer} grams. Then the flour weighs {B} grams, just like the stone."
+  wrong   = [["B", "{B} grams is all the flour once it balances. The pan already had {A} grams."], ["A + B", "Adding {A} + {B} makes the flour pan too heavy. The pan already has {A} grams: find what is missing to make {B}."]]
 
 [[topic]]
 id       = "g3_area_perimeter"

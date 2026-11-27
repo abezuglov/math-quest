@@ -13,6 +13,7 @@ the math the grade is learning is what wins:
   leftovers  Leftover Crates: division with remainders               4.NBT.B.6
   digits     Biggest Number: place value, comparing, rounding        4.NBT.A.2-3
   whole      Closest to the Whole: adding fractions                  4.NF.B.3, 4.NF.C.5
+  sieve      The Sand Sieve (the sieve of Eratosthenes): multiples   4.OA.B.4
 
 The screen (app.py) reads `stage`, `moves()`, `check` and the fields of each
 game to draw it, and sends the hero's choices to `move()` and `answer()`.
@@ -64,6 +65,15 @@ GAMES = {
         "win": "Fennel bows. 'You know just how big a whole is.'",
         "lose": "Fennel swishes his tail. 'Sometimes the wise move is to stop!'",
     },
+    "sieve": {
+        "title": "The Sand Sieve",
+        "short": "Bodge", "score": "stones",
+        "name": "Bodge the Beaver, the Sand Sifter", "emoji": "🦫",
+        "intro": "Builders need clean sand! We shake the numbers through our sieves. "
+                 "Every multiple your card catches is a stone for you.",
+        "win": "Bodge slaps his tail. 'You knew your multiples, AND when to play them!'",
+        "lose": "Bodge stacks his stones. 'Play your card before I catch its multiples!'",
+    },
 }
 
 PLACES = ["ones", "tens", "hundreds", "thousands", "ten thousands", "hundred thousands"]
@@ -81,6 +91,7 @@ class Check:
     options: list = field(default_factory=list)   # set: the numbers to tap
     labels: tuple = ()                            # pair: the two boxes
     attempt: int = 0
+    shown: str = ""                               # the answer as the game writes it
 
 
 def same(check: Check, value) -> bool:
@@ -168,7 +179,7 @@ class Match:
         self.check = None
         self.news = []
         if not right:
-            self.news.append(f"The answer is {show(c, c.answer)}. {c.explanation}")
+            self.news.append(f"The answer is {c.shown or show(c, c.answer)}. {c.explanation}")
         self._after_check(right, c)
         return right, True
 
@@ -569,7 +580,7 @@ class Whole(Match):
             f"You had **{old}**. You drew **{name}**. What is your total now? "
             f"(type a fraction like 5/{self.den}"
             + (" or a decimal like 0.65" if self.den == 100 else "") + ")",
-            "fraction", self.total, hint, expl)
+            "fraction", self.total, hint, expl, shown=self._as_den(self.total))
 
     def _as_den(self, x):
         n = x * self.den
@@ -634,7 +645,135 @@ class Whole(Match):
                              f"{self.names[0]}.")
 
 
-KINDS = {"taxman": Taxman, "leftovers": Leftovers, "digits": Digits, "whole": Whole}
+# ---------------------------------------------------------------------------
+class Sieve(Match):
+    """A run of numbers from 10 up (at most 120) and the cards 2 to 9, dealt
+    four each, face up (one of each pair 2|3, 4|5, 6|7, 8|9). On your turn, play a card: every multiple of it still
+    on the table falls into your sieve, one stone each. A number caught once
+    is gone, so play a card before the other player's cards catch its
+    multiples (a multiple of 6 is also a multiple of 2 and of 3). When no card
+    can catch anything more, the numbers left are exactly the primes: no
+    number from 2 to 9 divides them. That is the sieve of Eratosthenes."""
+    kind = "sieve"
+    # (lowest first number, highest first number, how many numbers)
+    TABLE = {1: (10, 14, 18), 2: (10, 30, 20), 3: (20, 50, 24), 4: (40, 76, 24),
+             5: (60, 91, 30)}
+    GREEDY = {1: 0.3, 2: 0.45, 3: 0.6, 4: 0.75, 5: 0.9}   # how often Bodge plays his best
+
+    def __init__(self, tier, rng, topic=""):
+        super().__init__(tier, rng, topic)
+        lo, hi, size = self.TABLE[self.tier]
+        first = rng.randint(lo, hi)
+        self.start = list(range(first, first + size))
+        self.board = list(self.start)
+        # a fair deal: one card of each pair 2|3, 4|5, 6|7, 8|9 for each player
+        dealt = [(a, a + 1) if rng.random() < 0.5 else (a + 1, a) for a in (2, 4, 6, 8)]
+        self.hand = [mine for mine, _ in dealt]
+        self.foe_hand = [his for _, his in dealt]
+        self.mine: list[int] = []
+        self.caught: list[int] = []     # Bodge's stones
+        self.card: int | None = None
+
+    def rules(self):
+        return ("The numbers on the table are sand and stones. You and Bodge each "
+                "have four cards. On your turn, play a card: every **multiple** of it "
+                "still on the table is a stone for you. Tap them all to catch them! "
+                "A number can be caught only once, so think about WHEN to play each "
+                "card. When no card can catch anything more, the most stones wins. "
+                "Look at what is left on the table then: only prime numbers fall "
+                "through every sieve. A Greek thinker, Eratosthenes, found primes "
+                "this way over 2,000 years ago.")
+
+    def strategy(self):
+        return ("A multiple of 6 is also a multiple of 2 and of 3. Look at Bodge's "
+                "cards: which of your multiples could he catch first? Play that card now.")
+
+    def multiples(self, d):
+        return [x for x in self.board if x % d == 0]
+
+    def moves(self):
+        return list(self.hand)
+
+    def _catchable(self):
+        return any(self.multiples(d) for d in self.hand + self.foe_hand)
+
+    def _move(self, d):
+        self.hand.remove(d)
+        self.card = d
+        got = self.multiples(d)
+        if not got:
+            self.news.append(f"You play {d}. No multiple of {d} is left on the table, so "
+                             "your sieve catches nothing this time.")
+            self._next()
+            return
+        first = self.board[0]
+        start = -(-first // d) * d
+        self.check = Check(
+            f"You play **{d}**. Tap every multiple of {d} that is still on the table.",
+            "set", frozenset(got),
+            f"Count by {d}s: {start}, {start + d}, {start + 2 * d}… Which of them are "
+            f"still on the table?",
+            f"The multiples of {d} on the table are {', '.join(map(str, got))}: "
+            + "; ".join(f"{d} × {x // d} = {x}" for x in got[:3])
+            + ("…" if len(got) > 3 else "") + ".",
+            options=list(self.board))
+
+    def _after_check(self, right, check):
+        got = sorted(check.answer)
+        for x in got:
+            self.board.remove(x)
+        stones = f"{len(got)} stone{'s' * (len(got) != 1)}"
+        if right:
+            self.mine += got
+            self.hero += len(got)
+            self.news.append(f"Your {self.card} catches {', '.join(map(str, got))}: "
+                             f"{stones} for you!")
+        else:
+            self.caught += got
+            self.foe += len(got)
+            self.news.append(f"Bodge scoops up the stones you missed: {stones} for Bodge.")
+        self._next()
+
+    def _bodge(self):
+        if self.rng.random() < self.GREEDY[self.tier]:
+            best = max(len(self.multiples(c)) for c in self.foe_hand)
+            d = self.rng.choice([c for c in self.foe_hand if len(self.multiples(c)) == best])
+        else:
+            d = self.rng.choice(self.foe_hand)
+        self.foe_hand.remove(d)
+        got = self.multiples(d)
+        for x in got:
+            self.board.remove(x)
+        self.caught += got
+        self.foe += len(got)
+        if got:
+            self.news.append(f"Bodge plays {d} and catches {', '.join(map(str, got))} "
+                             f"(+{len(got)} for Bodge).")
+        else:
+            self.news.append(f"Bodge plays {d}, but no multiple of {d} is left. "
+                             "He catches nothing.")
+
+    def _next(self):
+        """Bodge's turn, then the end if no card can catch anything more."""
+        if self.foe_hand and self._catchable():
+            self._bodge()
+        # none of the hero's cards can catch anything: no pointless clicks, Bodge plays on
+        while (self.foe_hand and self._catchable()
+               and not any(self.multiples(d) for d in self.hand)):
+            if self.hand:
+                self.news.append("None of your cards can catch anything now, so Bodge "
+                                 "plays again.")
+            self._bodge()
+        if not self._catchable():
+            left = ", ".join(map(str, self.board))
+            self.news.append(f"No card can catch anything more. Left on the table: {left}. "
+                             "Every one is prime: no number from 2 to 9 divides it.")
+            self.hand, self.foe_hand = [], []
+            self._end()
+
+
+KINDS = {"taxman": Taxman, "leftovers": Leftovers, "digits": Digits, "whole": Whole,
+         "sieve": Sieve}
 assert set(KINDS) == set(GAMES)
 
 

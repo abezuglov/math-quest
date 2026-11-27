@@ -35,7 +35,7 @@ def random_play(m, rng, miss_rate=0.3):
             assert right == good
             assert finished == (good or attempt == 1)
             if not good and attempt == 1:
-                assert any(games.show(c, c.answer) in line for line in m.news)
+                assert any((c.shown or games.show(c, c.answer)) in line for line in m.news)
         else:
             moves = m.moves()
             assert moves, "a game waiting for a move must have one"
@@ -164,6 +164,71 @@ def test_closest_to_the_whole_adds_the_cards_it_shows(tier):
         assert len(m.history) == m.round <= m.MAX_ROUNDS
 
 
+@pytest.mark.parametrize("tier", [1, 2, 3, 4, 5])
+def test_the_sand_sieve_catches_exactly_the_multiples_and_leaves_the_primes(tier):
+    for seed in range(60):
+        rng = random.Random(seed)
+        m = games.new("sieve", tier, rng)
+        assert 10 <= m.start[0] and m.start[-1] <= 120 and len(m.start) == m.TABLE[tier][2]
+        for pair in ((2, 3), (4, 5), (6, 7), (8, 9)):           # a fair deal
+            assert sorted([x for x in m.hand + m.foe_hand if x in pair]) == list(pair)
+            assert len(set(pair) & set(m.hand)) == 1
+        while not m.over:
+            if m.stage == "check":
+                d = m.card
+                assert m.check.answer == {x for x in m.board if x % d == 0}
+                assert m.check.answer and m.check.options == m.board
+                m.answer(answer_for(m.check, rng.random() < 0.7))
+            else:
+                m.move(rng.choice(m.moves()))
+        assert all(cu.is_prime(x) for x in m.board)       # only the primes fall through
+        assert all(any(x % k == 0 for k in range(2, 10)) for x in m.mine + m.caught)
+        assert sorted(m.mine + m.caught + m.board) == m.start
+        assert m.hero == len(m.mine) and m.foe == len(m.caught)
+
+
+def sieve_on(numbers, hand, foe_hand):
+    m = games.new("sieve", 5, random.Random(1))
+    m.start, m.board = list(numbers), list(numbers)
+    m.hand, m.foe_hand = list(hand), list(foe_hand)
+    m.GREEDY = {5: 1.0}                        # Bodge always plays his best card
+    return m
+
+
+def test_a_sieve_card_with_no_multiples_left_catches_nothing_and_asks_nothing():
+    m = sieve_on(range(10, 34), [2, 4, 7], [5])
+    m.move(2)
+    m.answer(answer_for(m.check))              # then Bodge's 5 takes 15 and 25
+    assert m.stage == "move" and m.hand == [4, 7]
+    m.move(4)                                  # every multiple of 4 went with the 2
+    assert m.check is None and "catches nothing" in " ".join(m.news)
+    assert m.stage == "move" and m.moves() == [7]      # 7 can still catch 21
+
+
+def test_when_no_card_of_yours_can_catch_bodge_plays_on():
+    m = sieve_on(range(10, 34), [9, 8], [3, 2])
+    m.move(9)
+    m.answer(answer_for(m.check))              # 18 and 27; Bodge's 2 takes every even
+    assert m.over and 8 not in m.mine         # the 8 had nothing left: no dud click
+    assert "Bodge plays again" in " ".join(m.news)
+    assert sorted(m.mine + m.caught + m.board) == m.start   # (only 4 cards dealt here)
+
+
+def test_the_sand_sieve_is_won_by_timing_more_than_by_big_cards():
+    def play(seed, pick):
+        m = games.new("sieve", 3, random.Random(seed))
+        while not m.over:
+            if m.stage == "check":
+                m.answer(answer_for(m.check))
+            else:
+                m.move(pick(m))
+        return m.result
+
+    smart = [play(s, smart_move) for s in range(100)].count("win")
+    biggest = [play(s, lambda m: max(m.moves())) for s in range(100)].count("win")
+    assert smart >= 65 and smart > biggest + 30
+
+
 def test_the_tenths_and_hundredths_cards_take_decimals_too():
     m = games.new("whole", 5, random.Random(4))
     while m.stage != "check":
@@ -185,9 +250,10 @@ def test_a_miss_gets_a_hint_and_a_second_miss_shows_the_answer():
 # --------------------------------------------------------------------------
 # Games inside a quest
 # --------------------------------------------------------------------------
-def test_4th_grade_has_a_game_in_four_regions_in_place_of_a_riddle():
+def test_4th_grade_has_a_game_in_five_regions_in_place_of_a_riddle():
     g = Game("Ana", "4", seed=1)
-    want = {"village": "digits", "mines": "taxman", "docks": "leftovers", "forest": "whole"}
+    want = {"village": "digits", "mines": "taxman", "docks": "leftovers", "forest": "whole",
+            "castle": "sieve"}
     for r in g.regions:
         kinds = [e["kind"] for e in r["encounters"]]
         assert len(kinds) == 7
@@ -365,3 +431,26 @@ def test_a_grade_file_names_a_real_game_outside_the_finale(tmp_path):
         load(with_game.replace('game="taxman"', 'game="taxman"\ngame_topic="nope"'))
     with pytest.raises(cu.CurriculumError, match="finale has no game"):
         load(good.replace('key="peak"', 'key="peak"\ngame="whole"'))
+
+
+def test_a_missed_hundredths_sum_is_shown_in_hundredths():
+    for seed in range(40):
+        m = games.new("whole", 5, random.Random(seed))
+        while m.stage != "check":
+            m.move("draw")
+        total = m.check.answer
+        if (total * 100).denominator == 1 and total.denominator != 100:
+            break
+    m.answer(Fraction(0)), m.answer(Fraction(0))
+    assert f"The answer is {int(total * 100)}/100." in m.news[0]
+
+
+def test_a_reload_after_a_lost_game_keeps_the_rematch():
+    g = Game("Dot", "4", seed=5)
+    to_game(g, 1)
+    lose_taxman(g)
+    at = g.place()
+    again = Game.from_code(g.name, g.to_code(), seed=2)
+    assert again.resume(at)
+    assert again.phase == "game" and again.enc_idx == 4
+    assert again.region_paid[4] == 1          # the loss was paid, the win was not

@@ -44,6 +44,10 @@ outro  = "The Crystal Golem crumbles. The Gem of Tens shines in the dark!"
   [[region.encounter]]
   slot  = 4
   intro = "Ten more, ten less. Can you do it in your head?"
+  [[region.encounter]]
+  slot  = 2
+  name  = "Swoop Bat"
+  win   = "The Swoop Bat zigzags away into the dark."
 
 [[region]]
 key    = "docks"
@@ -61,6 +65,13 @@ outro  = "The Kraken sinks away. The Gem of Measures bobs up out of the water!"
   [[region.encounter]]
   slot  = 4
   intro = "A good cook watches the clock. What time is it now?"
+  [[region.encounter]]
+  slot  = 5
+  name  = "Gobble Eel"
+  win   = "The Gobble Eel slips back under the dock."
+  [[region.encounter]]
+  slot  = 6
+  name  = "The Harbor Kraken"
 
 [[region]]
 key    = "forest"
@@ -77,6 +88,7 @@ outro  = "The Piecemeal Wolf trots away. The Gem of Charts is yours!"
   intro = "Whooo can read a chart? Show me, little hero."
   [[region.encounter]]
   slot  = 4
+  name  = "The Little Fawn"
   intro = "Our fawns and rabbits are on this chart. Read it with me."
 
 [[region]]

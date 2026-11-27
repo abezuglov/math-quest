@@ -57,9 +57,6 @@ game_topic = "division"
   slot  = 1
   intro = "I've got fish to split between the boats. How many each?"
   [[region.encounter]]
-  slot  = 4
-  intro = "A good cook wastes nothing. Tell me about the shares and the leftovers."
-  [[region.encounter]]
   slot  = 2
   intro = "Snip snap! I split things UNFAIRLY. Stop me if you can!"
   [[region.encounter]]
@@ -102,6 +99,8 @@ gem    = "Gem of Measures"
 topics = ["area_perimeter", "g4_angles", "g4_lines"]
 task   = "garden"
 task_topic = "area_perimeter"
+game   = "sieve"
+game_topic = "g4_factors"
 intro  = "The royal builders have stopped work. Without numbers they cannot measure a wall or fence a garden. Help them with area and perimeter."
   [[region.encounter]]
   slot  = 2
@@ -170,6 +169,48 @@ id       = "two_step"
 standard = "4.OA.A.3"
   [[topic.question]]
   generator = "two_step"
+
+  # Puzzles after Ya. I. Perelman's "Figures for Fun" and "Algebra Can Be Fun",
+  # retold for Arithmos. Work backwards: the magic stump.
+  [[topic.question]]
+  levels  = [3, 4, 5]
+  vars    = { who = "name()", k = "2 if L == 3 else 3", F = "randint(4, [0, 0, 40, 64, 64][L - 1])", E = "0 if L < 5 else randint(2, 20)", v1 = "(E + F) // 2", v2 = "(v1 + F) // 2", v3 = "(v2 + F) // 2" }
+  where   = "(E + F) % 2 == 0 and (v1 + F) % 2 == 0 and (k == 2 or (v2 + F) % 2 == 0)"
+  text    = "A sly goblin shows {who} a magic stump. \"Hide your coins under it and they DOUBLE! But you pay me {F} coins each time.\"\nThe coins double, and {who} pays {F}. This happens {'2 times' if k == 2 else '3 times'} in all. Now {who} has {'no coins at all' if E == 0 else plural(E, 'coin')}.\n**How many coins did {who} have at the start?**"
+  answer  = "v2 if k == 2 else v3"
+  hint    = "Work backwards from the end. Before the last payment, {who} had {E + F} coins. Before the doubling, half of that."
+  explain = "Undo each step from the end. Before the last payment: {E + F}{'' if E == 0 else ' (' + str(E) + ' + ' + str(F) + ')'}, half is {v1}. {v1} + {F} = {v1 + F}, half is {v2}.{'' if k == 2 else ' ' + str(v2) + ' + ' + str(F) + ' = ' + str(v2 + F) + ', half is ' + str(v3) + '.'} {who} started with {answer} coins. The goblin got {k * F}!"
+  wrong   = [["E + k * F", "{E + k * F} adds back what was paid, but the coins also doubled. Undo the doubling too: take half each time."]]
+
+  # The four brothers: undo each change, then add.
+  [[topic.question]]
+  levels  = [4, 5]
+  vars    = { n = "randstep(6, [0, 0, 0, 30, 60][L - 1], 2)", a = "randint(1, n - 1)" }
+  text    = "Four brothers count their gold coins. Then the first finds {a} more, the second loses {a}, the third's coins double, and the fourth gives away half of his. Now each brother has **{n}** coins.\n**How many coins did the four brothers have together at first?**"
+  answer  = "(n - a) + (n + a) + n // 2 + 2 * n"
+  hint    = "Undo each change. The first found {a}, so he had {n} − {a} before. The third doubled, so he had half of {n}."
+  explain = "First: {n} − {a} = {n - a}. Second: {n} + {a} = {n + a}. Third: half of {n} is {n // 2}. Fourth: double {n} is {2 * n}. Together: {n - a} + {n + a} + {n // 2} + {2 * n} = {answer}."
+  wrong   = [["4 * n", "{4 * n} is what they have now. Undo each brother's change first, then add."]]
+
+  # Zerix's 1089 trick: subtract, add, subtract (the middle answer is always 1,089).
+  [[topic.question]]
+  levels  = [3, 4, 5]
+  vars    = { gap = "randint(2, 8)", c = "randint(1, 9 - gap)", a = "c + gap", b = "randint(0, 9)", n = "100 * a + 10 * b + c", r = "100 * c + 10 * b + a", d = "n - r", rd = "100 * (d % 10) + 10 * (d // 10 % 10) + d // 100" }
+  text    = "Zerix's magic trick! Take **{n|plain}**. Turn it around: {r|plain}. Take the smaller number from the bigger one. Turn that answer around too, and add the two. Last, take away {n|plain}, the number you started with.\n**What number do you get?**"
+  answer  = "d + rd - n"
+  hint    = "First {n|plain} − {r|plain}. Then add that answer and its digits turned around. Then take away {n|plain}."
+  explain = "{n|plain} − {r|plain} = {d|plain}. {d|plain} + {rd|plain} = 1,089. 1,089 − {n|plain} = {answer}. Zerix's secret: the sum is always 1,089, whatever number you start with (if its first and last digits are 2 or more apart)!"
+  wrong   = [["d + rd", "1,089 is the sum. Last step: take away {n|plain}, the number you started with."], ["d", "{d|plain} is only the first step. Turn it around ({rd|plain}), add, then take away {n|plain}."]]
+
+  # Weighing without weights (Perelman, after Barry Pain).
+  [[topic.question]]
+  levels  = [3, 4, 5]
+  vars    = { A = "randstep(100, 400, [0, 0, 100, 50, 10][L - 1])", B = "randstep(A + 50, 900, [0, 0, 50, 50, 10][L - 1])" }
+  text    = "The numbers have vanished from the grocer's weights, so the weights are no use! But the grocer knows that a jar of water weighs {A} g and a belt buckle weighs {B} g.\n1. Jar on one pan: the grocer pours tea into a bag on the other pan until they balance.\n2. Buckle on one pan, the same bag on the other: the grocer adds tea to the bag until they balance.\n3. A second bag of tea is balanced against the buckle.\n**How many grams of tea are in the two bags together?**"
+  answer  = "B + B"
+  hint    = "When does bag 1 stop growing? When it balances the {B} g buckle. And bag 2?"
+  explain = "Bag 1: {A} g, then {B} − {A} = {B - A} g more, so {B} g in all. Bag 2: {B} g. Together: {B} + {B} = {answer} g{' (exactly 1 kilogram!)' if answer == 1000 else ''}."
+  wrong   = [["A + B", "Bag 1 is not {A} g at the end: in step 2 it grows until it balances the {B} g buckle."], ["A + 2 * B", "The {A} g from step 1 is already inside bag 1. Bag 1 ends at {B} g."]]
 
 # ---------------------------------------------------------------------------
 # Topics added after the original seven (template questions). Keep adding at
@@ -324,6 +365,18 @@ tip      = "Factors divide a number with nothing left over. A prime has exactly 
   fact    = "A **factor** of {n} divides {n} with nothing left over."
   hint    = "Divide {n} by its smallest factor above 1."
   explain = "The factors of {n} are {join(factors(n))}. The greatest below {n} is {answer}."
+
+  # Clubs that meet every few days (Perelman, "Figures for Fun").
+  [[topic.question]]
+  levels  = [4, 5]
+  vars    = { cl = "sample(['chess club', 'art club', 'robot club', 'garden club', 'choir', 'drama club'], 3)", a = "randint(2, [0, 0, 0, 10, 8][L - 1])", b = "randint(2, [0, 0, 0, 10, 8][L - 1])", c = "randint(2, 8) if L == 5 else 1", m = "lcm(lcm(a, b), c)" }
+  where   = "a < b and m not in [a, b] and (L < 5 or (c != a and c != b and m not in [lcm(a, b), c]))"
+  text    = "The numbers are gone from the castle calendar! The {cl[0]} meets every {a} days{' and' if L < 5 else ','} the {cl[1]} every {b} days{'' if L < 5 else ', and the ' + cl[2] + ' every ' + str(c) + ' days'}. {'Both' if L < 5 else 'All three'} met today.\n**In how many days will they {'both' if L < 5 else 'all'} meet on the same day again?**"
+  answer  = "m"
+  fact    = "A **multiple** of {a} is what you land on when you count by {a}s."
+  hint    = "Count by {a}s and by {b}s{'' if L < 5 else ' and by ' + str(c) + 's'}. Find the first number in every list."
+  explain = "{answer} = {a} × {answer // a} = {b} × {answer // b}{'' if L < 5 else ' = ' + str(c) + ' × ' + str(answer // c)}. It is the first number that is a multiple of {'both' if L < 5 else 'all three'}."
+  wrong   = [["a * b if L < 5 and a * b != m else -1", "{a * b} works, but they meet sooner. Count by {b}s: which is the first one that is also a multiple of {a}?"]]
 
   [[topic.question]]
   levels  = [4, 5]

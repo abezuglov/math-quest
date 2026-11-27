@@ -44,8 +44,10 @@ BEATS = [
                 "dragon! He didn't take the numbers to keep them. He is **checking** "
                 "them. Every single one. He says that somewhere there is a number "
                 "that is wrong, and it is the reason dragons have to live on the cold "
-                "mountain. His creatures only guard the gems so that nobody takes the "
-                "numbers away before he has finished.\"\n\n"
+                "mountain. His creatures are only supposed to guard the gems so that "
+                "nobody takes the numbers away before he has finished. Some of them "
+                "got carried away and play tricks with the numbers. Sorry about "
+                "that.\"\n\n"
                 "She looks down at her claws. \"I can only count to twelve, so I can't "
                 "help him. Can you?\"",
     },
@@ -55,7 +57,7 @@ BEATS = [
         "text": "Sage Owlivia lands beside you. She looks ashamed.\n\n"
                 "\"It is time you knew,\" she says. \"A hundred years ago, dragons were "
                 "the counters of this kingdom. They kept the **Great Ledger**, the book "
-                "of all our sums. Then one day the royal gold came out ten coins short. "
+                "of all our sums, with a troll clerk to help with the writing. Then one day the royal gold came out ten coins short. "
                 "The people blamed the dragons and sent them away to the mountain.\"\n\n"
                 "\"But I have always wondered. Dragons do not make mistakes in sums. "
                 "What if the mistake was someone else's?\"\n\n"
@@ -87,7 +89,7 @@ REGIONS = [
                  "subtract their way back to order.",
         "outro": "The Tally Troll drops the Gem of Sums. Price signs all over the "
                  "market flicker back to life!",
-        "memory": "Baker Bramble wipes her hands. 'My granny told me a dragon once "
+        "memory": "Baker Bramble wipes her hands. 'My great-granny told me a dragon once "
                   "ran the big scales at this market. Ember, her name was. Granny "
                   "said she was very fair. I wonder where the dragons all went.'",
         "encounters": [

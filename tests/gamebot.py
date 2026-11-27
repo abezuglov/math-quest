@@ -15,6 +15,12 @@ def smart_move(m):
         share = (9 - m.digit) / 9 if m.goal == "biggest" else m.digit / 9
         i = free[round(share * (len(free) - 1))]
         return i if i in m.moves() else m.moves()[-1]
+    if m.kind == "sieve":        # catch the most, the ones Bodge could steal first
+        def score(d):
+            mine = m.multiples(d)
+            risky = sum(1 for x in mine if any(x % c == 0 for c in m.foe_hand))
+            return (len(mine) + risky, -d)
+        return max(m.moves(), key=score)
     if m.kind == "whole":
         return "stop" if m.total >= Fraction(3, 4) else "draw"
     raise ValueError(m.kind)

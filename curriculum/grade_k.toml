@@ -15,6 +15,7 @@ gem    = "Gem of Counting"
 topics = ["k_count", "k_after", "k_count_on"]
 intro  = "The sheep in the meadow have lost their numbers! Nobody can count them. Count the dots and the numbers will come back."
 outro  = "The Tally Troll gives up the Gem of Counting. Every sheep has its number again!"
+memory = "Baker Bramble wipes her hands. 'My great-granny told me a dragon once counted every sheep in this meadow. Ember, her name was. Great-granny said she never lost a single lamb. I wonder where the dragons all went.'"
   [[region.encounter]]
   slot  = 0
   intro = "My buns have no numbers! Count them for me, please."
@@ -41,6 +42,10 @@ outro  = "The Crystal Golem crumbles. The Gem of More shines in the dark!"
   [[region.encounter]]
   slot  = 4
   intro = "One more look before the deep tunnel. Ready?"
+  [[region.encounter]]
+  slot  = 2
+  name  = "Swoop Bat"
+  win   = "The Swoop Bat zigzags away into the dark."
 
 [[region]]
 key    = "docks"
@@ -58,6 +63,13 @@ outro  = "The Kraken sinks away. The Gem of Adding bobs up out of the water!"
   [[region.encounter]]
   slot  = 4
   intro = "A good cook counts everything. Add this for me."
+  [[region.encounter]]
+  slot  = 5
+  name  = "Gobble Eel"
+  win   = "The Gobble Eel slips back under the dock."
+  [[region.encounter]]
+  slot  = 6
+  name  = "The Harbor Kraken"
 
 [[region]]
 key    = "forest"
@@ -74,6 +86,7 @@ outro  = "The Piecemeal Wolf trots away. The Gem of Taking Away is yours!"
   intro = "Whooo can take away? Show me, little hero."
   [[region.encounter]]
   slot  = 4
+  name  = "The Little Fawn"
   intro = "Some fawns ran off. How many stayed?"
 
 [[region]]

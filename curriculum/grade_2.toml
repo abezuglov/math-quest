@@ -45,6 +45,10 @@ outro  = "The Crystal Golem crumbles into sparkling dust. The Gem of Hundreds li
   [[region.encounter]]
   slot  = 4
   intro = "Count by fives, tens, hundreds. Can you keep up?"
+  [[region.encounter]]
+  slot  = 2
+  name  = "Swoop Bat"
+  win   = "The Swoop Bat zigzags away into the dark."
 
 [[region]]
 key    = "docks"
@@ -65,6 +69,13 @@ outro  = "The Kraken sinks beneath the waves. The Gem of Rows bobs up, and every
   [[region.encounter]]
   slot  = 4
   intro = "A good cook counts big numbers too. Add this shipment."
+  [[region.encounter]]
+  slot  = 5
+  name  = "Gobble Eel"
+  win   = "The Gobble Eel slips back under the dock."
+  [[region.encounter]]
+  slot  = 6
+  name  = "The Harbor Kraken"
 
 [[region]]
 key    = "forest"
@@ -81,6 +92,7 @@ outro  = "The Piecemeal Wolf trots away. The Gem of Measures puts the numbers ba
   intro = "Whooo knows the time? Read the clock for me, little hero."
   [[region.encounter]]
   slot  = 4
+  name  = "The Little Fawn"
   intro = "How far did the fawns walk? Measure with me."
 
 [[region]]

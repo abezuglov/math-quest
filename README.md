@@ -20,10 +20,10 @@ every phase. The approach:
   six phases, and rules such as "wrong math is the worst bug". Each phase had to
   pass the full test suite before it was committed.
 - **Automated checks for AI-written content.** `python curriculum.py` generates
-  many samples from each of the 400 question templates (75 topics, 6 grades) and
+  many samples from each of the 410 question templates (75 topics, 6 grades) and
   reports wrong or ambiguous answers, choice questions with no right answer or
   several, negative numbers, and too many decimal places. It runs inside the
-  361 tests in `tests/`.
+  385 tests in `tests/`.
 - **Guardrails in the design.** Content files are data, not code: a small
   whitelisted expression evaluator reads them (no `eval`, imports or attribute
   access). Usage stats are anonymous by design, and a test checks that the hero's
@@ -169,7 +169,7 @@ Peak opens when the other gems are won. Each region can be played two ways:
 
 - **Quest:** the full story. 3 friendly riddles, 2 monster fights, one hands-on
   task and a boss (in 4th grade, a game takes the place of the third riddle in
-  four regions). Kindergarten and 1st grade get shorter quests (4 and 5
+  five regions). Kindergarten and 1st grade get shorter quests (4 and 5
   encounters, set in `config.py`), and a region whose grade file lists no
   hands-on task has none.
 - **Speed trial:** 5 quick riddles, 4 right wins the gem. For a child who already
@@ -199,7 +199,7 @@ among boats with a slider, shade an equal fraction, build a garden with a given
 area and fence, and find the wrong sum in the Great Ledger (K and 1st get a
 gentler ledger with sums within 20). A miss gives a hint and a second try.
 
-**Games** (4th grade, one in each of four regions): the hero plays a whole
+**Games** (4th grade, one in each of five regions): the hero plays a whole
 match against one of Zerix's creatures. Most moves bring a math step to answer
 (a hint and a second try after a miss), and those steps count toward the skill
 level like riddles. Thinking about the math is what wins:
@@ -210,14 +210,25 @@ level like riddles. Thinking about the math is what wins:
 | Multiplication Mines | Tax Collector (vs. Badger Grubb) | Take a number from 1-N, then tap its factors still on the table: Grubb takes them as tax. A number with no factor left cannot be taken; at the end Grubb gets the rest | Factors and primes (4.OA.B.4) |
 | Division Docks | Leftover Crates (vs. Pirate Polly) | Play a card 2-9, share the pile on that many boats, keep the remainder. Each move asks for the quotient and the remainder | Division with remainders (4.NBT.B.6) |
 | Fraction Forest | Closest to the Whole (vs. Fennel the Fox) | Draw fraction cards and type the new total each time; stop before going over 1 whole. Level 5 mixes tenths and hundredths | Adding fractions (4.NF.B.3, 4.NF.C.5) |
+| Castle Builders | The Sand Sieve (vs. Bodge the Beaver) | A run of numbers (10 up to at most 120) and the cards 2-9, four each, face up. Play a card and tap its multiples still on the table: they are your stones. A number is caught only once, so timing matters (play your 6 before Bodge's 2 takes its multiples). What is left at the end is exactly the primes: the sieve of Eratosthenes | Multiples and primes (4.OA.B.4) |
 
 Winning (or a draw) pays 3 times a riddle's XP (`GAME_XP_FACTOR` in
 `config.py`); a loss pays one riddle's XP for playing it through and offers a
 rematch. A game never costs health and never blocks the quest. In simulations,
-random play loses most games, and a player who thinks about the math wins most
-of them (Tax Collector: every time). The games are classic classroom
-games, adapted; the idea of adding them came from Ben Orlin's book *Math Games
-with Bad Drawings*. A grade file adds a game to a region with `game = ...`
+a player who thinks about the math wins most games (Tax Collector: every
+time; Sand Sieve: about 3 in 4), clearly more than random play. The games are
+classic classroom games, adapted; the idea of adding them came from Ben Orlin's
+book *Math Games with Bad Drawings*, and the Sand Sieve from Ya. I. Perelman's
+puzzle books.
+
+**Story puzzles after Perelman:** a few templates retell classic puzzles from
+Ya. I. Perelman's *Figures for Fun* and *Algebra Can Be Fun* for Arithmos:
+Zerix's 1089 trick (3rd and 4th grade), weighing without weights when the
+grocer's weights lose their numbers (3rd and 4th), the goblin's magic stump
+(work backwards) and the four brothers (4th, two-step), clubs that meet every
+few days (4th, common multiples), and the doubling horseshoe nails and knight's
+reward (5th, patterns). `tests/test_perelman_puzzles.py` checks every answer by
+playing the story forward. A grade file adds a game to a region with `game = ...`
 (see [curriculum/FORMAT.md](curriculum/FORMAT.md)).
 
 **Pictures:** dots, fraction bars, pies, rectangles, arrays, clocks, coins,
