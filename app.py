@@ -659,13 +659,21 @@ def game_board(g):
 def game_move_controls(g):
     m = g.match
     key = f"gm_{g.qcount}_{m.step}"
+
+    def tip():
+        # Not on the very first move: the intro and the rules are enough to read.
+        if m.step:
+            st.caption("💡 " + m.strategy())
     if m.kind == "taxman":
         st.markdown("**Take a number:**")
+        allowed = m.moves()
         cols = st.columns(6)
         for i, x in enumerate(m.board):
             cols[i % 6].button(str(x), key=f"{key}_{x}", width="stretch",
+                               disabled=x not in allowed,
+                               help=None if x in allowed else m.why_not(x),
                                on_click=g.game_move, args=(x,))
-        st.caption("💡 " + m.strategy())
+        tip()
     elif m.kind in ("leftovers", "sieve"):
         cards = m.cards if m.kind == "leftovers" else m.hand
         st.markdown("**Play a card:** share the pile on that many boats."
@@ -675,7 +683,7 @@ def game_move_controls(g):
         for col, c in zip(cols, cards):
             col.button(f"🃏 {c}", key=f"{key}_{c}", width="stretch",
                        on_click=g.game_move, args=(c,))
-        st.caption("💡 " + m.strategy())
+        tip()
     elif m.kind == "digits":
         st.markdown(f"**Where does the {m.digit} go?**")
         allowed = m.moves()
@@ -686,14 +694,14 @@ def game_move_controls(g):
                            disabled=i not in allowed, on_click=g.game_move, args=(i,))
         if m.digit == 0:
             st.caption("A number cannot start with 0.")
-        st.caption("💡 " + m.strategy())
+        tip()
     elif m.kind == "whole":
         a, b = st.columns(2)
         a.button("Draw a card 🃏", key=f"{key}_draw", type="primary", width="stretch",
                  on_click=g.game_move, args=("draw",))
         b.button("Stop here ✋", key=f"{key}_stop", width="stretch",
                  on_click=g.game_move, args=("stop",))
-        st.caption("💡 " + m.strategy())
+        tip()
 
 
 def game_check_controls(g):

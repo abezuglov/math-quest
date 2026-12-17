@@ -33,8 +33,8 @@ GAMES = {
         "title": "Tax Collector",
         "short": "Grubb", "score": "points",
         "name": "Badger Grubb, the Tax Collector", "emoji": "🦡",
-        "intro": "Every number you take, I take its factors. That's the tax! "
-                 "Let's see who ends up richer.",
+        "intro": "Every number you take, I take its factors: the numbers that divide "
+                 "it evenly. That's my tax! Let's see who ends up richer.",
         "win": "Grubb counts his pile twice. 'Hmph. You picked well. The tax was small.'",
         "lose": "Grubb pats his heavy sack. 'All those factors add up, little hero!'",
     },
@@ -42,8 +42,8 @@ GAMES = {
         "title": "Leftover Crates",
         "short": "Polly", "score": "crates",
         "name": "Pirate Polly", "emoji": "🦜",
-        "intro": "Squawk! We share the crates on the boats. Whatever is LEFT OVER, "
-                 "the sharer keeps. Most crates wins!",
+        "intro": "Squawk! We take turns sharing the crates on the boats. Whoever "
+                 "shares keeps the crates LEFT OVER. Most crates wins!",
         "win": "Polly ruffles her feathers. 'Fair winds. You know your leftovers.'",
         "lose": "Polly hops onto her pile of crates. 'Squawk! Mine, mine, mine!'",
     },
@@ -51,8 +51,8 @@ GAMES = {
         "title": "Biggest Number",
         "short": "Rascal", "score": "rounds won",
         "name": "Rascal the Raccoon", "emoji": "🦝",
-        "intro": "We each build a number from the same spins of the wheel. Once a "
-                 "digit is placed, it stays! Best of three rounds.",
+        "intro": "We each build a number from the same spins of the wheel. "
+                 "Let's see who builds the better number!",
         "win": "Rascal drops his digits. 'You put every digit in its place!'",
         "lose": "Rascal juggles his digits. 'Big digits go in big places, friend!'",
     },
@@ -61,7 +61,7 @@ GAMES = {
         "short": "Fennel", "score": "rounds won",
         "name": "Fennel the Fox", "emoji": "🦊",
         "intro": "We draw fraction cards and add them up. Get as close to 1 whole as "
-                 "you can, but go over and you're out! Best of three rounds.",
+                 "you can, but go over and you're out!",
         "win": "Fennel bows. 'You know just how big a whole is.'",
         "lose": "Fennel swishes his tail. 'Sometimes the wise move is to stop!'",
     },
@@ -69,8 +69,8 @@ GAMES = {
         "title": "The Sand Sieve",
         "short": "Bodge", "score": "stones",
         "name": "Bodge the Beaver, the Sand Sifter", "emoji": "🦫",
-        "intro": "Builders need clean sand! We shake the numbers through our sieves. "
-                 "Every multiple your card catches is a stone for you.",
+        "intro": "Builders need clean sand! Play a card, and your sieve catches "
+                 "every number in its times table. Each one is a stone for you.",
         "win": "Bodge slaps his tail. 'You knew your multiples, AND when to play them!'",
         "lose": "Bodge stacks his stones. 'Play your card before I catch its multiples!'",
     },
@@ -223,15 +223,18 @@ class Taxman(Match):
         self.picked: int | None = None
 
     def rules(self):
-        return (f"The numbers 1 to {self.n} are on the table. Take a number: it is "
-                "yours. Then pay the tax: tap every factor of your number that is "
-                "still on the table, and Grubb takes them. You may only take a "
-                "number that has a factor left to pay. When no number can be "
-                "taken, Grubb gets everything left. The bigger total wins.")
+        return (f"The numbers 1 to {self.n} are on the table.\n\n"
+                "1. Take a number. It is yours.\n"
+                "2. Pay the tax: tap its factors that are still on the table. "
+                "Grubb takes them. *Example: you take 6, so Grubb takes 1, 2 and 3.*\n"
+                "3. Grey numbers can't be taken, because none of their factors are "
+                "left on the table.\n"
+                "4. When every number left is grey, the game ends and Grubb gets them "
+                "all. The bigger total wins.")
 
     def strategy(self):
-        return ("Before you take a number, add up the factors you would pay. Take "
-                "the number where you keep a lot and pay a little.")
+        return ("Look for a big number with small factors left. "
+                "You keep a lot and pay a little.")
 
     def owed(self, x):
         return [d for d in factors(x)[:-1] if d in self.board]
@@ -309,14 +312,17 @@ class Leftovers(Match):
         self.card: int | None = None
 
     def rules(self):
-        return ("Take turns playing one of the cards 2 to 9. Share the crates "
-                "equally on that many boats: the crates LEFT OVER are yours, the "
-                "rest stay in the pile. Each card can be played only once. When "
-                "the cards run out, the most crates wins.")
+        return ("There is one pile of crates. You and Polly take turns.\n\n"
+                "1. Play a card from 2 to 9. That is how many boats.\n"
+                "2. Share the crates equally on the boats.\n"
+                "3. The crates LEFT OVER are yours. The crates on the boats go back "
+                "to the pile.\n"
+                "4. Each card is played once. When the cards or the crates run out, "
+                "the most crates wins.\n\n"
+                "Get the math wrong twice, and Polly grabs your leftover crates!")
 
     def strategy(self):
-        return ("Try each card in your head: which one leaves the most crates over? "
-                "And remember: after you share, the pile is a multiple of your card.")
+        return "Try each card in your head. Which one leaves the most crates over?"
 
     def moves(self):
         return list(self.cards) if self.pile else []
@@ -393,17 +399,21 @@ class Digits(Match):
         self._new_round()
 
     def rules(self):
-        return ("The wheel spins a digit from 0 to 9. You and Rascal both get it, and "
-                "each of you puts it in an empty place of your own number. Once it is "
-                "placed it cannot move, and a number cannot start with 0. When the "
-                "numbers are full, the winner of the round has the biggest number "
-                "(or the smallest, when the round says so). Win two rounds to win.")
+        return ("You and Rascal each build a number, one digit at a time.\n\n"
+                "1. The wheel spins a digit. Pick a place for it in your number "
+                "(ones, tens, hundreds…).\n"
+                "2. Rascal puts the same digit in his own number.\n"
+                "3. A placed digit can't move. A number can't start with 0.\n"
+                "4. When the numbers are full, the biggest number wins the round."
+                + (" But watch out: in some rounds the smallest number wins!"
+                   if self.tier >= 4 else "")
+                + "\n\nWin two rounds to win the game.")
 
     def strategy(self):
         if self.goal == "smallest":
             return "For the smallest number, small digits go in the big places."
         return ("Big digits belong in the big places. A middle digit like 4 or 5? "
-                "Keep the very biggest place free for a bigger spin.")
+                "Save the biggest place for a bigger digit.")
 
     def _new_round(self):
         self.round += 1
@@ -518,14 +528,18 @@ class Whole(Match):
         self._new_round()
 
     def rules(self):
-        return ("You get a fraction card. Draw more cards and add them up, or stop "
-                "when you are close to 1 whole. Go over 1 whole and you lose the "
-                "round! When you stop, Fennel draws his cards. Closer to 1 wins the "
-                "round. Win two rounds to win.")
+        return ("You and Fennel each collect fraction cards.\n\n"
+                "1. You get a fraction card. Tap **Draw** to get another, and add "
+                "them up.\n"
+                "2. Tap **Stop** when you are close to 1 whole. Go over 1 and "
+                "you're out!\n"
+                "3. Then Fennel draws his cards. Whoever is closer to 1 without "
+                "going over wins the round. If you both go over, it's a draw.\n\n"
+                "Win two rounds to win the game.")
 
     def strategy(self):
         return ("How much is still missing to make 1 whole? If it is smaller than "
-                "most cards, it may be time to stop.")
+                "most cards, stop.")
 
     def card_text(self, c):
         return f"{c.numerator}/{c.denominator}" if c.denominator != 1 else str(c)
@@ -675,18 +689,20 @@ class Sieve(Match):
         self.card: int | None = None
 
     def rules(self):
-        return ("The numbers on the table are sand and stones. You and Bodge each "
-                "have four cards. On your turn, play a card: every **multiple** of it "
-                "still on the table is a stone for you. Tap them all to catch them! "
-                "A number can be caught only once, so think about WHEN to play each "
-                "card. When no card can catch anything more, the most stones wins. "
-                "Look at what is left on the table then: only prime numbers fall "
-                "through every sieve. A Greek thinker, Eratosthenes, found primes "
-                "this way over 2,000 years ago.")
+        return ("You and Bodge each have four cards. You take turns.\n\n"
+                "1. Play a card.\n"
+                "2. Tap every **multiple** of your card on the table. Each one is a "
+                "stone for you. *Example: you play 5, so you tap 10, 15, 20… "
+                "whichever are on the table.*\n"
+                "3. A number can be caught only once. A card with no multiples left "
+                "catches nothing.\n"
+                "4. When no card can catch anything more, the most stones wins. "
+                "If none of your cards can catch anything, Bodge plays on.\n\n"
+                "Get the math wrong twice, and Bodge scoops up your stones!")
 
     def strategy(self):
         return ("A multiple of 6 is also a multiple of 2 and of 3. Look at Bodge's "
-                "cards: which of your multiples could he catch first? Play that card now.")
+                "cards. If he could catch your multiples first, play your card now.")
 
     def multiples(self, d):
         return [x for x in self.board if x % d == 0]
@@ -767,7 +783,9 @@ class Sieve(Match):
         if not self._catchable():
             left = ", ".join(map(str, self.board))
             self.news.append(f"No card can catch anything more. Left on the table: {left}. "
-                             "Every one is prime: no number from 2 to 9 divides it.")
+                             "Every one is prime: no number from 2 to 9 divides it. "
+                             "A Greek thinker, Eratosthenes, found primes this way "
+                             "over 2,000 years ago.")
             self.hand, self.foe_hand = [], []
             self._end()
 
