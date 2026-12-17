@@ -12,10 +12,10 @@ name  = "1st grade"
 key    = "village"
 name   = "Sum Village"
 gem    = "Gem of Sums"
-topics = ["g1_add20", "g1_sub20", "g1_word", "g1_truefalse"]
+topics = ["g1_add20", "g1_sub20", "g1_word", "g1_truefalse", "g1_add3"]
 task   = "coins"
 task_topic  = "g1_add20"
-task_levels = [1, 1]
+task_levels = [2, 4]
 intro  = "The market has lost its numbers! Nobody can add up the apples or count the change. Help the villagers add and take away."
 outro  = "The Tally Troll stomps off. The Gem of Sums glows in your hand!"
   [[region.encounter]]
@@ -32,7 +32,7 @@ outro  = "The Tally Troll stomps off. The Gem of Sums glows in your hand!"
 key    = "mines"
 name   = "Tens Mines"
 gem    = "Gem of Tens"
-topics = ["g1_place", "g1_compare", "g1_ten_more"]
+topics = ["g1_place", "g1_compare", "g1_ten_more", "g1_count120"]
 intro  = "The miners pack their crystals in bundles of ten. Count the tens and the ones, and compare the piles!"
 outro  = "The Crystal Golem crumbles. The Gem of Tens shines in the dark!"
   [[region.encounter]]
@@ -121,7 +121,7 @@ outro  = "The empty armor clatters down. The Gem of Shapes makes the castle whol
 key    = "peak"
 name   = "Dragon's Peak"
 gem    = "Gem of Wisdom"
-topics = ["g1_add100"]
+topics = ["g1_add100", "g1_sub_tens"]
 mix    = true
 final  = true
 task   = "ledger"
@@ -778,3 +778,98 @@ tip      = "Add the tens, then the ones. Tens go with tens, ones go with ones."
   answer  = "a + b"
   hint    = "The ones make more than 10. That makes a new ten."
   explain = "{a % 10} + {b % 10} = {a % 10 + b % 10}: that is a ten and {(a % 10 + b % 10) % 10}. So {a} + {b} = {answer}."
+
+# ---------------------------------------------------------------------------
+# Added December 2026 (at the end, so old hero codes keep their levels).
+[[topic]]
+id       = "g1_add3"
+label    = "Adding three numbers"
+standard = "1.OA.A.2"
+tip      = "Look for two numbers that make 10. Add those first, then add the last one."
+
+  [[topic.question]]
+  vars    = { a = "randint(L, 3 + L)", b = "randint(L, 3 + L)", c = "randint(1, 3 + L)" }
+  where   = "a + b + c <= (10 if L <= 2 else 20)"
+  text    = "{a} + {b} + {c} = ?"
+  answer  = "a + b + c"
+  hint    = "Add {a} + {b} first. Then add {c}."
+  explain = "{a} + {b} = {a + b}. {a + b} + {c} = {answer}."
+
+  [[topic.question]]
+  levels  = [3, 4, 5]
+  vars    = { a = "randint(1, 9)", c = "randint(2, 9)", first = "coin()" }
+  text    = "{str(a) + ' + ' + str(c) + ' + ' + str(10 - a) if first else str(c) + ' + ' + str(a) + ' + ' + str(10 - a)} = ?"
+  answer  = "10 + c"
+  hint    = "Find two numbers that make 10: {a} + {10 - a}."
+  explain = "{a} + {10 - a} = 10, and 10 + {c} = {answer}."
+
+  [[topic.question]]
+  levels  = [2, 3, 4, 5]
+  vars    = { a = "randint(2, 6)", b = "randint(2, 6)", c = "randint(2, 6)", t = "choice([['red', 'blue', 'green', 'balls'], ['big', 'small', 'tiny', 'fish'], ['pink', 'white', 'yellow', 'flowers']])" }
+  where   = "a + b + c <= 20"
+  text    = "{a} {t[0]}, {b} {t[1]}, {c} {t[2]} {t[3]}. How many {t[3]}?"
+  answer  = "a + b + c"
+  hint    = "Add two numbers first. Then add the third."
+  explain = "{a} + {b} + {c} = {answer} {t[3]}."
+
+[[topic]]
+id       = "g1_count120"
+label    = "Counting to 120"
+standard = "1.NBT.A.1"
+tip      = "After 99 comes 100. Then count on just like before: 101, 102, 103…"
+
+  [[topic.question]]
+  vars    = { n = "randint([10, 40, 90, 95, 100][L - 1], [47, 96, 99, 107, 117][L - 1])" }
+  where   = "L != 3 or n + 3 >= 100"
+  text    = "Count on: {n}, {n + 1}, {n + 2}, ?"
+  answer  = "n + 3"
+  hint    = "What number comes after {n + 2}?"
+  explain = "After {n + 2} comes {answer}."
+
+  [[topic.question]]
+  levels  = [2, 3, 4, 5]
+  vars    = { s = "randstep(10, 10 * (L + 7) - 30, 10)" }
+  text    = "Count by 10s: {s}, {s + 10}, {s + 20}, ?"
+  answer  = "s + 30"
+  hint    = "Say the tens: {s}, {s + 10}, {s + 20}… What comes next?"
+  explain = "{s}, {s + 10}, {s + 20}, {answer}."
+
+  [[topic.question]]
+  levels  = [3, 4, 5]
+  vars    = { n = "randint(100, 119)", back = "L >= 4 and coin()" }
+  where   = "n > 100 or not back"
+  text    = "{'What comes before ' + str(n) + '?' if back else 'What comes after ' + str(n) + '?'}"
+  answer  = "n - 1 if back else n + 1"
+  hint    = "{'Count back one from ' + str(n) + '.' if back else 'Count on one from ' + str(n) + '.'}"
+  explain = "{str(n - 1) + ', ' + str(n) if back else str(n) + ', ' + str(n + 1)}."
+
+[[topic]]
+id       = "g1_sub_tens"
+label    = "Taking away tens"
+standard = "1.NBT.C.6"
+tip      = "Take away tens like ones: 7 tens take away 3 tens is 4 tens. That is 40."
+
+  [[topic.question]]
+  vars    = { a = "randint(1 + L, min(9, 4 + L))", b = "randint(1, a - 1)" }
+  text    = "{10 * a} − {10 * b} = ?"
+  answer  = "10 * (a - b)"
+  hint    = "{a} tens take away {b} tens."
+  explain = "{a} tens − {b} tens = {a - b} tens. That is {answer}."
+  picture = ["place_chart", "10 * a"]
+
+  [[topic.question]]
+  levels  = [2, 3, 4, 5]
+  vars    = { a = "randint(3, 9)", b = "randint(1, a - 1)", what = "choice(['beads', 'stickers', 'shells', 'stamps'])" }
+  text    = "{10 * a} {what}. {10 * b} are given away. How many left?"
+  answer  = "10 * (a - b)"
+  hint    = "Take away tens: {a} tens − {b} tens."
+  explain = "{10 * a} − {10 * b} = {answer} {what}."
+  wrong   = [["10 * (a + b)", "That is adding. Some were given away, so there are fewer. Take away."]]
+
+  [[topic.question]]
+  levels  = [4, 5]
+  vars    = { a = "randint(3, 9)", b = "randint(1, a - 1)" }
+  text    = "{10 * a} − ? = {10 * (a - b)}"
+  answer  = "10 * b"
+  hint    = "How many tens leave {a - b} tens?"
+  explain = "{10 * a} − {answer} = {10 * (a - b)}."

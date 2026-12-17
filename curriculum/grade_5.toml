@@ -56,7 +56,7 @@ task_topic = "g5_frac_add"
 key    = "castle"
 name   = "Castle Builders"
 gem    = "Gem of Measures"
-topics = ["g5_volume", "g5_coords"]
+topics = ["g5_volume", "g5_coords", "g5_shapes"]
 intro  = "The royal builders have stopped work. They must fill every room and place every tower on the plan. Help them with volume and the grid!"
 task   = "garden"
 task_topic = "g5_volume"
@@ -820,3 +820,63 @@ tip      = "Do what is inside the parentheses first. Then multiply and divide, t
   answer  = "k"
   hint    = "Add as you go: 1, 1 + 2 = 3, 3 + 4 = 7, 7 + 8 = 15… Each total is 1 less than the next doubling."
   explain = "After 1, 2, 3, 4 battles the totals are 1, 3, 7, 15: always 1 less than a doubling. {2 ** k - 1} + 1 = {2 ** k}, and {2 ** k} is 1 doubled {k} times. So the knight fought {answer} battles."
+
+# ---------------------------------------------------------------------------
+# Added December 2026 (at the end, so old hero codes keep their levels).
+# Trapezoids are left out on purpose: books define them two different ways.
+[[topic]]
+id       = "g5_shapes"
+label    = "Classifying shapes"
+standard = "5.G.B.3-4"
+tip      = "A shape belongs to every family whose rules it follows. A square has 4 right angles, so it is a rectangle. It has 4 equal sides, so it is a rhombus too."
+
+  [[topic.question]]
+  levels  = [1, 2, 3]
+  kind    = "choice"
+  vars    = { s = "choice([['Is every square a rectangle?', 'Yes', 'A rectangle has 4 right angles. Every square has 4 right angles.'], ['Is every rectangle a square?', 'No', 'A rectangle can be long and thin. Its sides do not all have to be equal.'], ['Is every square a quadrilateral?', 'Yes', 'A quadrilateral is any shape with 4 straight sides. A square has 4.'], ['Is every quadrilateral a rectangle?', 'No', 'A quadrilateral only needs 4 sides. Its corners do not have to be right angles.'], ['Is every rectangle a quadrilateral?', 'Yes', 'A rectangle has 4 straight sides, so it is a quadrilateral.']])" }
+  text    = "{s[0]}"
+  answer  = "s[1]"
+  choices = ["'Yes'", "'No'"]
+  shuffle = false
+  hint    = "What are the rules of the second family? Does every shape of the first kind follow them?"
+  explain = "{s[1]}. {s[2]}"
+
+  [[topic.question]]
+  levels  = [3, 4, 5]
+  kind    = "choice"
+  vars    = { s = "choice([['Is every square a rhombus?', 'Yes', 'A rhombus has 4 equal sides. Every square has 4 equal sides.'], ['Is every rhombus a square?', 'No', 'A rhombus has 4 equal sides, but its corners do not have to be right angles.'], ['Is every rectangle a parallelogram?', 'Yes', 'A parallelogram has 2 pairs of parallel sides. So does every rectangle.'], ['Is every parallelogram a rectangle?', 'No', 'A parallelogram can lean over. Its corners do not have to be right angles.'], ['Is every rhombus a parallelogram?', 'Yes', 'A rhombus has 2 pairs of parallel sides, so it is a parallelogram.'], ['Can a right triangle have two equal sides?', 'Yes', 'Cut a square from corner to corner: each half is a right triangle with two equal sides.']])" }
+  text    = "{s[0]}"
+  answer  = "s[1]"
+  choices = ["'Yes'", "'No'"]
+  shuffle = false
+  hint    = "List the rules of each family. Does every shape of the first kind follow the rules of the second?"
+  explain = "{s[1]}. {s[2]}"
+
+  [[topic.question]]
+  levels  = [2, 3, 4, 5]
+  kind    = "choice"
+  vars    = { p = "choice([['4 equal sides and 4 right angles', 'square'], ['4 right angles, but its sides are not all equal', 'rectangle'], ['4 equal sides, but no right angles', 'rhombus'], ['2 pairs of parallel sides, no right angles, and sides that are not all equal', 'parallelogram']])" }
+  text    = "A quadrilateral has {p[0]}. What is its most exact name?"
+  answer  = "p[1]"
+  choices = ["'square'", "'rectangle'", "'rhombus'", "'parallelogram'"]
+  hint    = "Start with the shape that has the most rules. Does this one follow all of them?"
+  explain = "It has {p[0]}, so the most exact name is {p[1]}."
+
+  [[topic.question]]
+  kind    = "choice"
+  vars    = { p = "choice([['all 3 sides equal', 'equilateral'], ['exactly 2 equal sides', 'isosceles'], ['no equal sides', 'scalene']])" }
+  text    = "A triangle has {p[0]}. What is its most exact name?"
+  answer  = "p[1]"
+  choices = ["'equilateral'", "'isosceles'", "'scalene'"]
+  hint    = "Equilateral: all sides equal. Isosceles: two equal sides. Scalene: no equal sides."
+  explain = "A triangle with {p[0]} is {p[1]}."
+
+  [[topic.question]]
+  levels  = [3, 4, 5]
+  kind    = "choice"
+  vars    = { p = "choice([['one right angle', 'right'], ['one angle bigger than a right angle', 'obtuse'], ['three angles smaller than a right angle', 'acute']])" }
+  text    = "A triangle has {p[0]}. What kind of triangle is it?"
+  answer  = "p[1]"
+  choices = ["'right'", "'obtuse'", "'acute'"]
+  hint    = "Right: a square corner. Obtuse: wider than a square corner. Acute: every corner is narrower than a square corner."
+  explain = "A triangle with {p[0]} is a {p[1]} triangle."

@@ -189,7 +189,8 @@ def skills_table(df, first, misses):
     skills["Fixed after the hint"] = 100 * retry.mean()
     top = misses.groupby(["grade", "topic"])["mistake"].agg(top_slip)
     skills["Most common slip"] = top.reindex(skills.index).astype(object).fillna("")
-    for event, name in (("defeat", "Defeats on it"), ("region_left", "Walked out on it")):
+    for event, name in (("hint", "Hints asked"), ("defeat", "Defeats on it"),
+                        ("region_left", "Walked out on it")):
         n = df[df["event"] == event].groupby(["grade", "topic"]).size()
         skills[name] = n.reindex(skills.index).fillna(0).astype(int)
     return skills

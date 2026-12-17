@@ -221,6 +221,7 @@ class Feedback:
     replay: bool = False
     is_task: bool = False
     game_result: str = ""         # a game just ended: win | lose | tie
+    hinted: bool = False          # the child asked for a hint before answering
 
 
 class Game:
@@ -306,6 +307,7 @@ class Game:
         text = getattr(item, "text", None) or getattr(item, "prompt", "")  # task: prompt
         self._log("answer", kind=enc["kind"], topic=item.topic, tier=item.tier,
                   correct=correct, attempt=enc["attempt"] + (0 if fb.retry else 1),
+                  hinted=bool(enc.get("hinted")),
                   seconds=self._since(self._asked_at), potion=bool(enc["potion"]),
                   task=fb.is_task, change=fb.tier_change, sage=bool(fb.sage_tip),
                   damage=fb.damage, question=str(text)[:300],
@@ -387,6 +389,7 @@ class Game:
             self.task = tasks.generate(spec["task"], tier, self.rng, topic=topic,
                                        gentle=self.grade in ("K", "1"))
             self.question = None
+            self.enc["hinted"] = False
             self.feedback = None
             self.input_error = ""
             self.qcount += 1
@@ -429,6 +432,7 @@ class Game:
         self.question = q
         self.last_topic = topic
         enc["attempt"] = 0
+        enc["hinted"] = False
         enc["asked"] += 1
         self.qcount += 1
         self.feedback = None
@@ -436,11 +440,17 @@ class Game:
         self._asked_at = self._clock()
         self.phase = "question"
 
-    def _record(self, topic, correct):
-        """Update stats and the adaptive tier. Returns (tier_change, sage)."""
+    def _record(self, topic, correct, hinted=False):
+        """Update stats and the adaptive tier. Returns (tier_change, sage).
+        A right answer after a hint counts as right, but the child had help:
+        it neither moves the level up nor grows the streak, and it does not
+        clear a run of misses (a child who needs a hint every time can still
+        move down a level). The streak just pauses."""
         self.stats[topic][1] += 1
         change, sage = 0, False
-        if correct:
+        if correct and hinted:
+            self.stats[topic][0] += 1
+        elif correct:
             self.stats[topic][0] += 1
             self.streak += 1
             self.best_streak = max(self.best_streak, self.streak)
@@ -552,6 +562,26 @@ class Game:
         self.enc_idx = 0
         self._begin_encounter()
 
+    def can_hint(self) -> bool:
+        """A hint may be asked for before the first try of a riddle, a fight
+        question or a hands-on task (not in a speed trial: that is a test of
+        what the child already knows). After a miss the hint comes by itself."""
+        enc = self.enc
+        return (self.phase in ("question", "task") and enc is not None
+                and enc["kind"] != "trial" and enc["attempt"] == 0
+                and not enc.get("hinted"))
+
+    def use_hint(self) -> bool:
+        """Show the hint before answering. A right answer after it pays half
+        XP and does not count toward a level up (see _record)."""
+        if not self.can_hint():
+            return False
+        self.enc["hinted"] = True
+        item = self.question if self.phase == "question" else self.task
+        self._log("hint", kind=self.enc["kind"], topic=item.topic, tier=item.tier,
+                  seconds=self._since(self._asked_at))
+        return True
+
     def submit(self, raw: str) -> bool:
         """Check an answer. Returns False if the input could not be read."""
         if self.phase != "question":
@@ -575,20 +605,21 @@ class Game:
             return self._submit_trial(q, value, correct)
         fight = enc["kind"] in ("fight", "boss")
         first = enc["attempt"] == 0
+        hinted = bool(enc.get("hinted"))
         old_rank = self.rank
         fb = Feedback(correct=correct, topic=q.topic, answer_text=show_answer(q),
                       your_answer=show_answer(q, value), explanation=q.explanation,
-                      slip=_slip(q, value, correct))
+                      slip=_slip(q, value, correct), hinted=hinted)
         if fight or first:
-            fb.tier_change, sage = self._record(q.topic, correct)
+            fb.tier_change, sage = self._record(q.topic, correct, hinted)
             if sage:
                 fb.sage_tip = self.tip(q.topic)
 
         if correct:
             xp = config.XP_BASE * q.tier
-            if not fight and not first:
+            if hinted or (not fight and not first):     # halved once, never twice
                 xp //= 2
-            if self.streak >= 3:
+            if self.streak >= 3 and not hinted:     # a hint pauses the streak
                 xp += config.STREAK_BONUS
             # Replaying part of a region after a defeat pays no XP twice.
             if enc["kind"] == "healer":
@@ -666,20 +697,23 @@ class Game:
         task, enc = self.task, self.enc
         correct = tasks.check(task, value)
         first = enc["attempt"] == 0
+        hinted = bool(enc.get("hinted"))
         old_rank = self.rank
         fb = Feedback(correct=correct, topic=task.topic, answer_text=task.solution,
                       your_answer=tasks.describe(task, value),
-                      explanation=task.explanation, is_task=True)
+                      explanation=task.explanation, is_task=True, hinted=hinted)
         if first and task.topic in self.topics:
-            fb.tier_change, sage = self._record(task.topic, correct)
+            fb.tier_change, sage = self._record(task.topic, correct, hinted)
             if sage:
                 fb.sage_tip = self.tip(task.topic)
-        elif first:
+        elif first and not (hinted and correct):
             self.streak = self.streak + 1 if correct else 0
             self.best_streak = max(self.best_streak, self.streak)
         if correct:
-            xp = config.XP_BASE * task.tier * (TASK_XP_FACTOR if first else 1)
-            if self.streak >= 3:
+            # A task pays extra on a first try without help, like a riddle's
+            # second try (or a hint) pays less.
+            xp = config.XP_BASE * task.tier * (TASK_XP_FACTOR if first and not hinted else 1)
+            if self.streak >= 3 and not hinted:
                 xp += config.STREAK_BONUS
             fb.replay = self.region_paid.get(self.enc_idx, 0) > 0
             if not fb.replay:

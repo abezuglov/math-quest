@@ -41,6 +41,33 @@ class Task:
 
 
 # --------------------------------------------------------------------------
+def _coins_gentle(t, rng):
+    """K and 1st grade: small bags. Level 1 makes a price up to 10 from 2 bags
+    (K.OA.A.4), levels 2-3 up to 20 from 2 bags (1.OA.C.6), levels 4-5 up to 20
+    from 3 bags (1.OA.A.2). Exactly one set of bags makes the price."""
+    top, size, n_bags = {1: (10, 2, 4), 2: (20, 2, 5), 3: (20, 2, 5),
+                         4: (20, 3, 5), 5: (20, 3, 6)}[t]
+    while True:
+        bags = sorted(rng.sample(range(1, min(top, 12)), n_bags))
+        chosen = sorted(rng.sample(bags, size))
+        target = sum(chosen)
+        if target > top or (t >= 2 and target <= 10):
+            continue
+        ways = [c for k in range(1, n_bags + 1) for c in combinations(bags, k)
+                if sum(c) == target]
+        if len(ways) == 1:
+            break
+    rng.shuffle(bags)
+    plus = " + ".join(str(c) for c in chosen)
+    return Task(
+        "coins", "addition", t,
+        f"Pay {target} coins. Tap {size} bags that make {target}.",
+        f"Pick one bag. How many more make {target}? Find that bag.",
+        "the bags " + ", ".join(str(c) for c in chosen[:-1]) + f" and {chosen[-1]}",
+        f"{plus} = {target}.",
+        {"bags": bags, "target": target, "answer": chosen})
+
+
 def _coins(t, rng):
     lo, hi, step = {1: (5, 30, 5), 2: (11, 60, 1), 3: (25, 150, 5),
                     4: (40, 300, 1), 5: (120, 900, 1)}[t]
@@ -225,10 +252,16 @@ _MAKERS = {"coins": _coins, "multiples": _multiples, "share": _share,
 def generate(kind: str, tier: int, rng: random.Random | None = None,
              topic: str | None = None, gentle: bool = False) -> Task:
     """Make a task. `topic` is the curriculum topic it counts for (default:
-    the 4th-grade one). `gentle` (ledger only) keeps the sums within 20."""
+    the 4th-grade one). `gentle` (K and 1st grade) keeps the ledger's sums
+    within 20 and the coin bags small (see _coins_gentle)."""
     rng = rng or random
     tier = max(1, min(5, tier))
-    task = _ledger(tier, rng, True) if kind == "ledger" and gentle else _MAKERS[kind](tier, rng)
+    if gentle and kind == "ledger":
+        task = _ledger(tier, rng, True)
+    elif gentle and kind == "coins":
+        task = _coins_gentle(tier, rng)
+    else:
+        task = _MAKERS[kind](tier, rng)
     if topic:
         task.topic = topic
     return task

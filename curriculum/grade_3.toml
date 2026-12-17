@@ -23,7 +23,7 @@ task_levels = [1, 3]
 key    = "mines"
 name   = "Multiplication Mines"
 gem    = "Gem of Times"
-topics = ["g3_mult", "g3_mult10"]
+topics = ["g3_mult", "g3_mult10", "g3_properties"]
 task   = "multiples"
 task_topic  = "g3_mult"
 task_levels = [1, 3]
@@ -80,7 +80,7 @@ task_levels = [1, 3]
 key    = "peak"
 name   = "Dragon's Peak"
 gem    = "Gem of Wisdom"
-topics = ["g3_two_step"]
+topics = ["g3_two_step", "g3_patterns"]
 mix    = true
 final  = true
 task   = "ledger"
@@ -714,7 +714,7 @@ tip      = "Grams for light things, kilograms for heavy ones. Liters measure liq
   levels  = [2, 3, 4, 5]
   vars    = { t = "randint(10, 50)", a = "randint(1, 40)", who = "name()" }
   where   = "a < t"
-  text    = "A jug has {t} liters of juice. {who} pours out {a} liters. How many liters are left?"
+  text    = "A fish tank has {t} liters of water. {who} scoops out {a} liters. How many liters are left?"
   answer  = "t - a"
   hint    = "Subtract: {t} − {a}."
   explain = "{t} − {a} = {answer} liters."
@@ -942,3 +942,107 @@ tip      = "Find the hidden question first. Then use its answer for the second s
   answer  = "m - k * p"
   hint    = "First the cost of the books: {k} × {p}."
   explain = "{k} × {p} = {k * p}, and {m} − {k * p} = ${answer}."
+
+# ---------------------------------------------------------------------------
+# Added December 2026 (at the end, so old hero codes keep their levels).
+[[topic]]
+id       = "g3_properties"
+label    = "Multiplication tricks"
+standard = "3.OA.B.5"
+tip      = "You can turn a fact around: 3 × 8 = 8 × 3. Or break a factor apart: 7 × 8 = 7 × 5 + 7 × 3."
+
+  [[topic.question]]
+  levels  = [1, 2, 3]
+  vars    = { a = "randint(2, 9)", b = "randint(2, 9)" }
+  where   = "a != b"
+  text    = "{a} × {b} = {b} × ?"
+  answer  = "a"
+  hint    = "Turning a fact around does not change the answer."
+  explain = "{a} × {b} = {b} × {a} = {a * b}."
+  wrong   = [["a * b", "{a * b} is the answer to {a} × {b}. The box asks for the missing factor: {b} × ? = {a * b}."]]
+
+  [[topic.question]]
+  levels  = [2, 3, 4, 5]
+  vars    = { a = "randint(2, 9)", b = "randint(6, 9)" }
+  text    = "{a} × {b} = {a} × 5 + {a} × ?"
+  answer  = "b - 5"
+  hint    = "Break {b} into 5 and {b - 5}."
+  explain = "{a} × 5 = {a * 5} and {a} × {b - 5} = {a * (b - 5)}. {a * 5} + {a * (b - 5)} = {a * b}."
+
+  [[topic.question]]
+  levels  = [3, 4, 5]
+  vars    = { a = "randint(3, 9)", b = "randint(3, 9)" }
+  text    = "{a} × {b} = {a} × {b - 1} + ?"
+  answer  = "a"
+  hint    = "{a} × {b} is one more group of {a} than {a} × {b - 1}."
+  explain = "{a} × {b - 1} = {a * (b - 1)}. One more group of {a} makes {a * b}."
+
+  [[topic.question]]
+  levels  = [4, 5]
+  vars    = { a = "randint(2, 9)", first = "coin()" }
+  text    = "{'2 × ' + str(a) + ' × 5' if first else '5 × ' + str(a) + ' × 2'} = ?"
+  answer  = "10 * a"
+  hint    = "Multiply 2 × 5 = 10 first. Then 10 × {a}."
+  explain = "2 × 5 = 10, and 10 × {a} = {answer}."
+
+  [[topic.question]]
+  levels  = [5]
+  kind    = "choice"
+  vars    = { a = "randint(3, 9)", b = "randint(6, 9)" }
+  text    = "Which is the same as {a} × {b}?"
+  answer  = "str(a) + ' × 5 + ' + str(a) + ' × ' + str(b - 5)"
+  choices = ["str(a) + ' × 5 + ' + str(a) + ' × ' + str(b - 5)", "str(a) + ' × 5 + ' + str(b - 5)", "str(a) + ' + 5 × ' + str(b - 5)"]
+  hint    = "Break {b} into 5 + {b - 5}. Both parts are multiplied by {a}."
+  explain = "{a} × {b} = {a} × 5 + {a} × {b - 5} = {a * 5} + {a * (b - 5)} = {a * b}."
+
+[[topic]]
+id       = "g3_patterns"
+label    = "Number patterns"
+standard = "3.OA.D.9"
+tip      = "Find the rule: how much does it grow each step? Even + even is even, odd + odd is even, even + odd is odd."
+
+  [[topic.question]]
+  vars    = { d = "randint(2, 3 + L)", s = "randint(1, 10 * L)" }
+  text    = "What comes next? {s}, {s + d}, {s + 2 * d}, {s + 3 * d}, ?"
+  answer  = "s + 4 * d"
+  hint    = "How much bigger is each number than the one before?"
+  explain = "The rule is add {d}. {s + 3 * d} + {d} = {answer}."
+
+  [[topic.question]]
+  levels  = [2, 3, 4, 5]
+  kind    = "choice"
+  vars    = { p = "choice(['even', 'odd'])", q = "choice(['even', 'odd'])", x = "2 if p == 'even' else 3", y = "4 if q == 'even' else 5" }
+  text    = "An {p} number plus an {q} number. Is the answer even or odd?"
+  answer  = "'even' if p == q else 'odd'"
+  choices = ["'even'", "'odd'"]
+  shuffle = false
+  hint    = "Try it with small numbers: {x} + {y} = {x + y}."
+  explain = "{x} + {y} = {x + y}, which is {answer}. It works for any {p} number plus any {q} number."
+
+  [[topic.question]]
+  levels  = [3, 4, 5]
+  kind    = "choice"
+  vars    = { a = "randint(2, 9)", b = "randint(2, 9)" }
+  text    = "Without working it out: is {a} × {b} even or odd?"
+  answer  = "'even' if a * b % 2 == 0 else 'odd'"
+  choices = ["'even'", "'odd'"]
+  shuffle = false
+  hint    = "If one of the numbers is even, the answer is even."
+  explain = "{a} × {b} = {a * b}, which is {answer}. {'One factor is even, so the product is even.' if a * b % 2 == 0 else 'Both factors are odd, so the product is odd.'}"
+
+  [[topic.question]]
+  levels  = [4, 5]
+  vars    = { d = "randint(3, 9)", s = "randint(5 * d, 100)" }
+  text    = "What comes next? {s}, {s - d}, {s - 2 * d}, {s - 3 * d}, ?"
+  answer  = "s - 4 * d"
+  hint    = "The numbers get smaller. By how much each time?"
+  explain = "The rule is subtract {d}. {s - 3 * d} − {d} = {answer}."
+
+  [[topic.question]]
+  levels  = [5]
+  vars    = { d = "randint(3, 9)", s = "randint(1, 20)", k = "randint(6, 9)" }
+  text    = "A pattern starts at {s} and adds {d} each time. {s} is the 1st number. What is the {k|ordinal} number?"
+  answer  = "s + (k - 1) * d"
+  wrong   = [["s + k * d", "That is one jump too many. {s} is the 1st number, so the {k|ordinal} number is only {k - 1} jumps after it."]]
+  hint    = "The {k|ordinal} number is {k - 1} jumps of {d} after {s}."
+  explain = "{k - 1} × {d} = {(k - 1) * d}, and {s} + {(k - 1) * d} = {answer}."

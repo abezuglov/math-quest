@@ -67,6 +67,16 @@ table.digits td.slot {width:2.4em; height:2.2em; text-align:center; font-size:1.
 .mq-say {font-size:1.05rem; padding:6px 14px; border-radius:10px; cursor:pointer;
          border:2px solid rgba(128,128,128,.45); background:rgba(120,100,220,.13);
          color:inherit;}
+.lvlup {display:flex; gap:12px; align-items:center; padding:12px 16px; margin:10px 0;
+        border-radius:14px; border:2px solid rgba(230,180,40,.9);
+        background:rgba(255,215,80,.18); font-size:1.1rem;
+        animation:mq-pop .6s cubic-bezier(.2,1.6,.4,1) both;}
+.lvlup .star {font-size:2.2rem; animation:mq-turn 1.2s ease-in-out .3s 2 both;}
+@keyframes mq-pop {0% {transform:scale(.6); opacity:0} 100% {transform:none; opacity:1}}
+@keyframes mq-turn {0%,100% {transform:none} 50% {transform:rotate(25deg) scale(1.25)}}
+.hint {padding:10px 14px; border-radius:10px; margin:8px 0;
+       background:rgba(255,215,80,.18); border-left:5px solid rgba(230,180,40,.9);}
+@media (prefers-reduced-motion: reduce) {.lvlup, .lvlup .star {animation:none;}}
 </style>
 """
 st.markdown(CSS, unsafe_allow_html=True)
@@ -157,6 +167,27 @@ def note(inner_html):
 def picture(svg, wide=False):
     if svg:
         st.image(svg, width="stretch" if wide else "content")
+
+
+def fireworks(bursts, g):
+    """Fireworks over the page (pictures.fireworks). Each show gets its own
+    seed from the question count, so a new screen always plays a new show,
+    while a rerun of the same screen does not start it again."""
+    st.markdown(pictures.fireworks(bursts, seed=g.qcount * 10 + bursts),
+                unsafe_allow_html=True)
+
+
+def boss_of(region):
+    """The emoji of the region's boss, for its cutscene."""
+    return next((e["emoji"] for e in region["encounters"] if e["kind"] == "boss"), "👹")
+
+
+def level_up(topic_label, level):
+    """A small celebration when a skill moves up a level."""
+    st.markdown(
+        f"<div class='lvlup'><span class='star'>⭐</span><div><b>Level up!</b> "
+        f"{esc(topic_label)} is now level {level}. The riddles get tougher, and "
+        f"they are worth more XP.</div></div>", unsafe_allow_html=True)
 
 
 def visit_id():
@@ -312,6 +343,8 @@ def title_screen():
             "right and the gem is yours. Good for math you already know.\n"
             "- **Friends** ask riddles. A right answer earns XP. If you miss, you get "
             "a hint and one more try.\n"
+            "- **Stuck?** Tap **💡 I need a hint** before you answer. A right answer "
+            "after a hint earns half the XP.\n"
             "- **Monsters** fight! A right answer hits the monster. A wrong answer "
             "costs you HP: a close answer is only a scratch, one that is far off "
             "hurts more.\n"
@@ -499,6 +532,11 @@ def question_screen(g):
     elif enc["attempt"] == 1:              # after a reload: the second try goes on
         note(f"👋 Welcome back! This is your second try, for half the XP."
              f"<br>💡 <b>Hint:</b> {esc(q.hint)}")
+    elif enc.get("hinted"):                # asked for before the first try
+        hit = " It still hits the monster." if foe else ""
+        st.markdown(f"<div class='hint'>💡 <b>Hint:</b> {esc(q.hint)}<br><small>A right "
+                    f"answer now earns half the XP.{hit}</small></div>",
+                    unsafe_allow_html=True)
 
     big = young(g)
     fact = f"<div class='fact'>📏 Remember: {rich(q.fact)}</div>" if q.fact else ""
@@ -513,8 +551,10 @@ def question_screen(g):
             words = f"{miss} Hint: {curriculum.spoken(q.hint)} Try again. {words}"
         elif enc["attempt"] == 1:
             words = f"Welcome back! Hint: {curriculum.spoken(q.hint)} {words}"
+        elif enc.get("hinted"):
+            words = f"Hint: {curriculum.spoken(q.hint)} {words}"
         auto = st.session_state.get(f"auto_read_{g.grade}", auto_read_default(g.grade))
-        read_aloud(words, f"{g.qcount}_{enc['attempt']}", auto)
+        read_aloud(words, f"{g.qcount}_{enc['attempt']}_{int(bool(enc.get('hinted')))}", auto)
     picture(pictures.for_question(q.picture))
 
     if q.kind == "choice":
@@ -542,9 +582,17 @@ def question_screen(g):
         focus('input[type="text"]')
     if g.input_error:
         st.warning(g.input_error)
+    hint_button(g)
     if foe:
         st.caption("Tip: not sure? Estimate and give your best try. A closer "
                    "answer costs less health.")
+
+
+def hint_button(g):
+    """'I need a hint' before the first try (not in a speed trial)."""
+    if g.can_hint():
+        st.button("💡 I need a hint", key=f"hint_{g.qcount}", on_click=g.use_hint,
+                  help="See a hint before you answer. A right answer then earns half the XP.")
 
 
 def task_controls(g):
@@ -597,7 +645,18 @@ def task_screen(g):
              f"<br>💡 <b>Hint:</b> {esc(task.hint)}<br>Change it and try once more.")
     elif enc["attempt"] == 1:              # after a reload: the second try goes on
         note(f"👋 Welcome back! This is your second try.<br>💡 <b>Hint:</b> {esc(task.hint)}")
-    st.markdown(f"<div class='question'>{esc(task.prompt)}</div>", unsafe_allow_html=True)
+    elif enc.get("hinted"):
+        st.markdown(f"<div class='hint'>💡 <b>Hint:</b> {esc(task.hint)}<br><small>Get it "
+                    f"right now for half the XP.</small></div>", unsafe_allow_html=True)
+    big = young(g)
+    st.markdown(f"<div class='question{' big' if big else ''}'>{esc(task.prompt)}</div>",
+                unsafe_allow_html=True)
+    if g.grade in getattr(config, "READ_ALOUD_GRADES", []):
+        words = curriculum.spoken(task.prompt)
+        if enc["attempt"] == 1 or enc.get("hinted"):
+            words = f"Hint: {curriculum.spoken(task.hint)} {words}"
+        auto = st.session_state.get(f"auto_read_{g.grade}", auto_read_default(g.grade))
+        read_aloud(words, f"t{g.qcount}_{enc['attempt']}_{int(bool(enc.get('hinted')))}", auto)
     value, label = task_controls(g)
     if st.button(label, type="primary", key=f"task_go_{g.qcount}_{enc['attempt']}"):
         # Pressing the button before touching anything is not an answer.
@@ -610,6 +669,7 @@ def task_screen(g):
         else:
             g.submit_task(value)
             st.rerun()
+    hint_button(g)
 
 
 def chips(numbers, style=""):
@@ -775,8 +835,10 @@ def game_over(g):
     gain = "(XP already earned here)" if fb.replay else f"+{fb.xp} XP"
     if fb.game_result == "win":
         st.success(f"🏆 You win the game! {score}.  {gain}")
+        fireworks(5, g)
     elif fb.game_result == "tie":
         st.success(f"🤝 A draw! {score}. A draw counts as a win.  {gain}")
+        fireworks(3, g)
     else:
         st.error(f"Not this time. {score}.  {gain} for playing it through.")
     if m.kind in ("digits", "whole") and m.history:
@@ -811,6 +873,9 @@ def feedback_screen(g):
             note(f"📖 {esc(fb.explanation)}")
         else:
             st.success(f"✅ Correct! **{fb.answer_text}** is right.  {gain}")
+        if fb.hinted:
+            st.caption("💡 You used a hint, so this one paid half the XP. Next time, "
+                       "try it on your own first!")
         if fb.heal:
             st.info(f"🧪 The potion restores {fb.heal} health.")
         if trial:
@@ -819,9 +884,13 @@ def feedback_screen(g):
             npc_box(spec, spec["win"], enc)
             if fb.bonus:
                 st.info(f"🏆 {spec['name']} is defeated! Bonus +{fb.bonus} XP")
+            if enc["kind"] == "boss":
+                fireworks(5, g)
+            elif fb.is_task:
+                fireworks(3, g)
         else:
             npc_box(spec, "Ouch! That one stung.", enc)
-        if g.streak >= 3:
+        if g.streak >= 3 and not fb.hinted:
             st.caption(f"🔥 {g.streak} in a row! Streak bonus included.")
     else:
         if foe:
@@ -845,8 +914,9 @@ def feedback_screen(g):
 
     topic = g.label(fb.topic)
     if fb.tier_change > 0:
-        st.info(f"📈 You're on a roll! {topic} riddles get tougher now, "
-                f"and they are worth more XP.")
+        level_up(topic, g.tiers[fb.topic])
+        if not (fb.encounter_over and (enc["kind"] == "boss" or fb.is_task)):
+            fireworks(2, g)                # (a boss or task already has its show)
     elif fb.tier_change < 0:
         st.info(f"🌱 Let's practice with slightly easier {topic} riddles for a bit.")
     if fb.rank_up:
@@ -859,8 +929,8 @@ def feedback_screen(g):
 
 def region_done(g):
     r = g.region
-    if g.is_last_region:
-        picture(pictures.story_art("finale"), wide=True)
+    picture(pictures.gem_cutscene(r["key"], r["gem"], boss_of(r)), wide=True)
+    fireworks(8 if g.just_won else 4, g)
     st.header(f"💎 {r['gem']} recovered!" if g.just_won else f"💎 {r['name']}: done again!")
     st.markdown(r["outro"])
     if r.get("memory"):
@@ -874,7 +944,9 @@ def trial_done(g):
     r, res = g.region, g.trial_result
     score = f"**{res['right']} out of {res['total']}**"
     if res["passed"]:
+        fireworks(8 if res["new_gem"] else 3, g)
         if res["new_gem"]:
+            picture(pictures.gem_cutscene(r["key"], r["gem"], boss_of(r)), wide=True)
             st.header(f"💎 {r['gem']} recovered!")
             st.markdown(f"⚡ {score} in the speed trial. You already know your way "
                         f"around {r['name']}, so the gem flies straight into your "
@@ -920,8 +992,9 @@ def defeat_screen(g):
 
 
 def victory_screen(g):
+    picture(pictures.finale_cutscene(), wide=True)
     if not st.session_state.get("celebrated"):
-        st.balloons()
+        fireworks(12, g)
         st.session_state.celebrated = True
     rows = ""
     for row in g.summary():

@@ -81,7 +81,7 @@ outro  = "The Kraken sinks beneath the waves. The Gem of Rows bobs up, and every
 key    = "forest"
 name   = "Measure Forest"
 gem    = "Gem of Measures"
-topics = ["g2_length", "g2_time"]
+topics = ["g2_length", "g2_time", "g2_length_story"]
 intro  = "In the forest the rangers measure trees and watch the clock. But every ruler and clock has lost its numbers!"
 outro  = "The Piecemeal Wolf trots away. The Gem of Measures puts the numbers back on every ruler and clock!"
   [[region.encounter]]
@@ -914,3 +914,57 @@ tip      = "Do the first step and write the number down. Then do the second step
   answer  = "r * c + d"
   hint    = "Add {c} for every box: {join([c] * r, ' + ')}. Then add the loose ones."
   explain = "{join([c] * r, ' + ')} = {r * c}, and {r * c} + {d} = {answer}."
+
+# ---------------------------------------------------------------------------
+# Added December 2026 (at the end, so old hero codes keep their levels).
+[[topic]]
+id       = "g2_length_story"
+label    = "Length stories"
+standard = "2.MD.B.5"
+tip      = "Draw the lengths as bars. Joining pieces? Add. Cutting a piece off, or finding how much longer? Subtract."
+
+  [[topic.question]]
+  vars    = { a = "randint(10, 20 + 12 * L)", b = "randint(5, 8 + 8 * L)", who = "name()", unit = "choice(['centimeters', 'inches', 'feet'])", thing = "choice(['rope', 'paper chain'] if unit == 'feet' else ['ribbon', 'string', 'paper chain'])" }
+  where   = "a + b <= 100"
+  text    = "A {thing} is {a} {unit} long. {who} adds {b} more {unit}. How long is it now?"
+  answer  = "a + b"
+  hint    = "The {thing} gets longer. Add {a} + {b}."
+  explain = "{a} + {b} = {answer} {unit}."
+
+  [[topic.question]]
+  vars    = { a = "randint(15, 20 + 15 * L)", b = "randint(4, 6 + 8 * L)", who = "name()", unit = "choice(['centimeters', 'inches', 'feet'])", thing = "choice(['rope', 'garden hose'] if unit == 'feet' else ['ribbon', 'string'])" }
+  where   = "b < a and a <= 100"
+  text    = "A {thing} is {a} {unit} long. {who} cuts off {b} {unit}. How long is it now?"
+  answer  = "a - b"
+  hint    = "A piece is cut off, so it gets shorter. Subtract {a} − {b}."
+  explain = "{a} − {b} = {answer} {unit}."
+  wrong   = [["a + b", "The {thing} is cut, so it gets shorter, not longer. Subtract."]]
+
+  [[topic.question]]
+  levels  = [2, 3, 4, 5]
+  vars    = { a = "randint(12, 30 + 12 * L)", b = "randint(5, 25 + 10 * L)", t = "choice([['red pencil', 'blue pencil'], ['big snake', 'small snake'], ['tall tower', 'short tower']])" }
+  where   = "b < a and a <= 100"
+  text    = "The {t[0]} is {a} cm. The {t[1]} is {b} cm. How much longer is the {t[0]}?"
+  answer  = "a - b"
+  hint    = "How much longer means the difference. Subtract {a} − {b}."
+  explain = "{a} − {b} = {answer} cm longer."
+  wrong   = [["a + b", "{a} + {b} is both put together. To find how much longer, subtract."]]
+
+  [[topic.question]]
+  levels  = [3, 4, 5]
+  vars    = { a = "randint(8, 30)", b = "randint(8, 30)", c = "randint(8, 30)", unit = "choice(['centimeters', 'inches'])" }
+  where   = "a + b + c <= 100"
+  text    = "Three sticks are {a}, {b} and {c} {unit} long. Laid end to end, how long are they?"
+  answer  = "a + b + c"
+  hint    = "Add two lengths first, then add the third."
+  explain = "{a} + {b} + {c} = {answer} {unit}."
+
+  [[topic.question]]
+  levels  = [4, 5]
+  vars    = { b = "randint(6, 40)", c = "randint(10, 55)", who = "name()" }
+  where   = "c > b and b + c <= 100"
+  text    = "{who} cut {b} feet off a rope. Now it is {c} feet long. How long was the rope before?"
+  answer  = "b + c"
+  hint    = "The rope was longer before the cut. Put the cut piece back on: add."
+  explain = "{c} + {b} = {answer} feet."
+  wrong   = [["c - b", "The rope was longer before it was cut. Add the cut piece back on."]]

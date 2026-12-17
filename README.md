@@ -20,10 +20,10 @@ every phase. The approach:
   six phases, and rules such as "wrong math is the worst bug". Each phase had to
   pass the full test suite before it was committed.
 - **Automated checks for AI-written content.** `python curriculum.py` generates
-  many samples from each of the 410 question templates (75 topics, 6 grades) and
+  many samples from each of the 455 question templates (86 topics, 6 grades) and
   reports wrong or ambiguous answers, choice questions with no right answer or
   several, negative numbers, and too many decimal places. It runs inside the
-  385 tests in `tests/`.
+  473 tests in `tests/`.
 - **Guardrails in the design.** Content files are data, not code: a small
   whitelisted expression evaluator reads them (no `eval`, imports or attribute
   access). Usage stats are anonymous by design, and a test checks that the hero's
@@ -157,12 +157,12 @@ topic and then mixes everything.
 
 | Grade | Regions (main math) |
 |---|---|
-| Kindergarten | Counting Meadow (count to 20, number after), Compare Caves (more, fewer, same), Adding Harbor (add within 10, make 10), Take-Away Woods (subtract within 10), Shape Castle (shapes, longer/heavier), Dragon's Peak (teen numbers) |
-| 1st grade | Sum Village (add and subtract within 20, word problems, true or false), Tens Mines (tens and ones, compare, 10 more/less), Measure Docks (length, time to the half hour), Graph Forest (tally and picture graphs), Shape Castle (halves and fourths), Dragon's Peak (add within 100) |
-| 2nd grade | Market Village (within 100, money), Place Value Mines (to 1000, compare, skip-count), Array Docks (arrays, within 1000), Measure Forest (length, time to 5 minutes), Castle of Charts (graphs, shapes), Dragon's Peak (two-step problems) |
-| 3rd grade | Market Village (within 1000, rounding), Multiplication Mines (facts, × multiples of 10), Division Docks (division, bar graphs), Fraction Forest (fractions, equivalent fractions), Castle Builders (area, perimeter, shapes, time, mass, volume), Dragon's Peak (two-step problems) |
-| 4th grade | Market Village (add, subtract, place value to 1,000,000), Multiplication Mines (multiplication, times tables 2–10, factors and primes), Division Docks (division, remainders, dividing with place value, conversions), Fraction Forest (fractions, decimals), Castle Builders (area, perimeter, angles, lines), Dragon's Peak (two-step problems) |
-| 5th grade | Market Village (decimals to thousandths, decimal operations), Multiplication Mines (powers of ten, multi-digit ×), Division Docks (2-digit divisors, conversions), Fraction Forest (add, multiply and divide fractions), Castle Builders (volume, coordinate plane), Dragon's Peak (expressions) |
+| Kindergarten | Counting Meadow (count to 20, number after), Compare Caves (more, fewer, same), Adding Harbor (add within 10, make 10, number partners), Take-Away Woods (subtract within 10), Shape Castle (shapes, longer/heavier), Dragon's Peak (teen numbers); Counting Meadow also counts by tens to 100 |
+| 1st grade | Sum Village (add and subtract within 20, word problems, true or false, adding three numbers), Tens Mines (tens and ones, compare, 10 more/less, counting to 120), Measure Docks (length, time to the half hour), Graph Forest (tally and picture graphs), Shape Castle (halves and fourths), Dragon's Peak (add within 100, subtract tens) |
+| 2nd grade | Market Village (within 100, money), Place Value Mines (to 1000, compare, skip-count), Array Docks (arrays, within 1000), Measure Forest (length, length word problems, time to 5 minutes), Castle of Charts (graphs, shapes), Dragon's Peak (two-step problems) |
+| 3rd grade | Market Village (within 1000, rounding), Multiplication Mines (facts, × multiples of 10, properties of multiplication), Division Docks (division, bar graphs), Fraction Forest (fractions, equivalent fractions), Castle Builders (area, perimeter, shapes, time, mass, volume), Dragon's Peak (two-step problems, number patterns) |
+| 4th grade | Market Village (add, subtract, place value to 1,000,000), Multiplication Mines (multiplication, times tables 2–10, factors and primes), Division Docks (division, remainders, dividing with place value, conversions), Fraction Forest (fractions, decimals, whole number × fraction), Castle Builders (area, perimeter, angles, lines), Dragon's Peak (two-step problems, number patterns) |
+| 5th grade | Market Village (decimals to thousandths, decimal operations), Multiplication Mines (powers of ten, multi-digit ×), Division Docks (2-digit divisors, conversions), Fraction Forest (add, multiply and divide fractions), Castle Builders (volume, coordinate plane, sorting shapes), Dragon's Peak (expressions) |
 
 The home screen is a **map**. The child picks any region in any order; Dragon's
 Peak opens when the other gems are won. Each region can be played two ways:
@@ -193,11 +193,14 @@ calling 9 prime each get feedback about that step instead of a plain "not
 quite". Vocabulary questions (prime, factor, perpendicular, symmetry) show the
 meaning of the word with the question.
 
-**Hands-on tasks** (one per region in grades 3-5; younger grades get fewer):
+**Hands-on tasks** (one per region in grades 3-5; younger grades get fewer;
+in K-2 the task can be read aloud too):
 pick coin bags that make an exact price, catch the multiples, share crates
 among boats with a slider, shade an equal fraction, build a garden with a given
 area and fence, and find the wrong sum in the Great Ledger (K and 1st get a
-gentler ledger with sums within 20). A miss gives a hint and a second try.
+gentler ledger with sums within 20, and gentler coin bags: two or three bags
+that make a price within 20, with only one right pick). A miss gives a hint and
+a second try.
 
 **Games** (4th grade, one in each of five regions): the hero plays a whole
 match against one of Zerix's creatures. Most moves bring a math step to answer
@@ -248,6 +251,18 @@ enough?" problems, subtracting across zeros (like 296,004 − 99,238) and
 regions are played.
 
 - **Riddles:** a right answer earns XP. A miss gives a hint and one retry for half XP.
+- **"💡 I need a hint":** before the first answer of a riddle, fight or task,
+  the child can ask for the hint. A right answer then earns half the XP (a fight
+  hit still lands) and no streak bonus. It counts as right in the stats, but it
+  does not count toward a level-up, does not clear a run of misses (so a child
+  who needs a hint every time can still move down a level), and pauses the
+  streak. Speed trials have no hint button. The teacher's stats
+  show how often each skill needed a hint.
+- **Celebrations:** fireworks after a boss, a hands-on task, a level-up and a
+  won game; a short cutscene when a gem is recovered (the boss flees, the gem
+  lands with the hero) and a longer one at the end. They are CSS-only (no
+  sound, no script), never block a button, and stay still for children whose
+  device asks for reduced motion.
 - **Fights:** a right answer hits the monster. A wrong answer costs health,
   depending on how far off it is: within 10% (or off by 1) costs 5, within 30%
   costs 12, further off costs 20. This rewards estimating over wild guessing.

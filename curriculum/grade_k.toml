@@ -12,7 +12,7 @@ name  = "Kindergarten"
 key    = "village"
 name   = "Counting Meadow"
 gem    = "Gem of Counting"
-topics = ["k_count", "k_after", "k_count_on"]
+topics = ["k_count", "k_after", "k_count_on", "k_tens"]
 intro  = "The sheep in the meadow have lost their numbers! Nobody can count them. Count the dots and the numbers will come back."
 outro  = "The Tally Troll gives up the Gem of Counting. Every sheep has its number again!"
 memory = "Baker Bramble wipes her hands. 'My great-granny told me a dragon once counted every sheep in this meadow. Ember, her name was. Great-granny said she never lost a single lamb. I wonder where the dragons all went.'"
@@ -51,12 +51,21 @@ outro  = "The Crystal Golem crumbles. The Gem of More shines in the dark!"
 key    = "docks"
 name   = "Adding Harbor"
 gem    = "Gem of Adding"
-topics = ["k_add", "k_make10"]
+topics = ["k_add", "k_make10", "k_partners"]
+task   = "coins"
+task_topic  = "k_make10"
+task_levels = [1, 1]
 intro  = "Boats bring fish to the harbor. More boats, more fish! Add them up and the sailors can go home."
 outro  = "The Kraken sinks away. The Gem of Adding bobs up out of the water!"
   [[region.encounter]]
   slot  = 0
   intro = "Two boats of fish came in. How many fish in all?"
+  [[region.encounter]]
+  slot  = 3
+  name  = "Fishmonger Flo"
+  emoji = "🐟"
+  intro = "Pay me for my fish! Pick the bags of coins."
+  win   = "Just right! Here is your fish."
   [[region.encounter]]
   slot  = 1
   intro = "More fish for the nets! Help me add them."
@@ -522,3 +531,68 @@ tip      = "A teen number is 10 and some more. 14 is 10 and 4."
   answer  = "n - 10"
   hint    = "Take the ten away. What is left?"
   explain = "{n} = 10 + {answer}."
+
+# ---------------------------------------------------------------------------
+# Added December 2026 (at the end, so old hero codes keep their levels).
+[[topic]]
+id       = "k_tens"
+label    = "Counting to 100"
+standard = "K.CC.A.1"
+tip      = "Counting by tens goes 10, 20, 30, 40: like 1, 2, 3, 4 with a 0 on the end."
+
+  [[topic.question]]
+  vars    = { s = "randstep(10, min(70, 10 * (L + 3)), 10)" }
+  text    = "Count by 10s: {s}, {s + 10}, {s + 20}, ?"
+  answer  = "s + 30"
+  hint    = "Say the tens: {s}, {s + 10}, {s + 20}… What comes next?"
+  explain = "{s}, {s + 10}, {s + 20}, {answer}."
+
+  [[topic.question]]
+  levels  = [2, 3, 4, 5]
+  vars    = { n = "randint(20, 96)" }
+  where   = "(n + 3) % 10 == 0 if L >= 4 else (n + 3) % 10 > 2"
+  text    = "Count on: {n}, {n + 1}, {n + 2}, ?"
+  answer  = "n + 3"
+  hint    = "What number comes after {n + 2}?"
+  explain = "After {n + 2} comes {answer}."
+
+  [[topic.question]]
+  levels  = [3, 4, 5]
+  vars    = { t = "randstep(20, 100, 10)", back = "L >= 4 and coin()" }
+  text    = "{'What comes before ' + str(t) + '?' if back else 'What comes after ' + str(t - 1) + '?'}"
+  answer  = "t - 1 if back else t"
+  hint    = "{'Count back one from ' + str(t) + '.' if back else 'Count on one from ' + str(t - 1) + '.'}"
+  explain = "{t - 1}, then {t}. After a 9 the tens go up by one."
+
+[[topic]]
+id       = "k_partners"
+label    = "Number partners"
+standard = "K.OA.A.3"
+tip      = "Count the first part. Then count on to the whole number. The extra fingers are the partner."
+
+  [[topic.question]]
+  vars    = { n = "randint(2 + L, min(10, 5 + L))", a = "randint(1, n - 1)" }
+  text    = "{n} is {a} and ?"
+  answer  = "n - a"
+  hint    = "Count {a} dots. How many dots are left?"
+  explain = "{a} and {answer} make {n}."
+  picture = ["dots", "n"]
+
+  [[topic.question]]
+  levels  = [3, 4, 5]
+  kind    = "choice"
+  vars    = { n = "randint(5, 10)", a = "randint(1, n - 2)" }
+  text    = "Which two make {n}?"
+  answer  = "str(a) + ' and ' + str(n - a)"
+  choices = ["str(a) + ' and ' + str(n - a)", "str(a) + ' and ' + str(n - a - 1)", "str(a + 1) + ' and ' + str(n - a + 1)"]
+  hint    = "Add the two numbers. Which pair makes {n}?"
+  explain = "{a} and {n - a} make {n}."
+
+  [[topic.question]]
+  levels  = [4, 5]
+  vars    = { n = "randint(5, 10)", a = "randint(1, n - 1)", kind = "choice([['apples', 'red', 'green'], ['fish', 'big', 'small'], ['balls', 'blue', 'yellow']])" }
+  text    = "{n} {kind[0]}. {a} are {kind[1]}. How many are {kind[2]}?"
+  answer  = "n - a"
+  hint    = "Count {a}. How many more make {n}?"
+  explain = "{a} and {answer} make {n}."
+  picture = ["dots", "n"]

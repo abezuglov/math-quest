@@ -208,7 +208,7 @@ def test_rank_thresholds_scale_with_a_smaller_game(monkeypatch):
     from engine import rank_for
     assert rank_for(150, 0.5) == RANKS[1][1] and rank_for(149, 0.5) == RANKS[0][1]
     assert Game("Fay", "4").rank_scale == 1.0
-    for tid in ("fractions", "g4_decimals"):          # the forest region drops out
+    for tid in ("fractions", "g4_decimals", "g4_frac_times"):   # the forest drops out
         monkeypatch.setattr(curriculum.grade("4").topics[tid], "enabled", False)
     g = Game("Fay", "4")
     assert g.rank_scale < 1

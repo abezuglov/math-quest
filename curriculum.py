@@ -392,6 +392,98 @@ def _show(v) -> str:
     return str(v)
 
 
+# --------------------------------------------------------------------------
+# Tidy English: random numbers make "1 cubes", "There are 1 dots" and
+# "A apple". tidy() fixes those after a template is filled in.
+# --------------------------------------------------------------------------
+_SINGULAR = {"feet": "foot", "inches": "inch", "children": "child", "people": "person",
+             "mice": "mouse", "geese": "goose", "teeth": "tooth", "leaves": "leaf",
+             "loaves": "loaf", "wolves": "wolf", "shelves": "shelf", "halves": "half",
+             "butterflies": "butterfly", "pennies": "penny", "berries": "berry",
+             "cherries": "cherry", "puppies": "puppy", "bunnies": "bunny",
+             "ponies": "pony", "candies": "candy", "stories": "story",
+             "tomatoes": "tomato", "potatoes": "potato", "buses": "bus", "heroes": "hero"}
+# Words after a lone 1 that end in -s but are not plural nouns ("Nail 1 costs",
+# "1 ends in 1", "1 across and 5 up", "1 times 3"). "flies" may be the verb.
+_NOT_PLURAL = {"is", "was", "has", "does", "goes", "across", "plus", "minus", "ends",
+               "costs", "comes", "gets", "makes", "needs", "means", "lies", "this", "its",
+               "as", "us", "yes", "gas", "bus", "always", "sometimes", "times", "flies"}
+# Words between 1 and its noun: "1 red apples", "1 more chairs are added".
+_ADJECTIVES = {"gold", "empty", "loose", "square", "new", "red", "blue", "green",
+               "yellow", "big", "small", "little", "full", "extra", "whole",
+               "more", "fewer", "less", "other"}
+# A lone 1 as the subject: "1 are left" -> "1 is left".
+_ONE_VERB = {"are": "is", "were": "was", "have": "has", "get": "gets", "fly": "flies",
+             "go": "goes", "hop": "hops", "swim": "swims", "run": "runs", "roll": "rolls",
+             "fall": "falls", "jump": "jumps", "leave": "leaves", "come": "comes",
+             "walk": "walks"}
+_AGREE = {"are": "is", "were": "was", "have": "has"}
+_ONE = re.compile(r"(?<![\w.,/$])1 ([a-z]+)(?: ([a-z]+))?(?: ([a-z]+))?\b")
+_THERE_ARE_1 = re.compile(r"\b([Tt]here) are (?=1 [a-z])")
+_ARTICLE = re.compile(r"\b([Aa]) ([a-z]\w*|\d[\d,]*)")
+# After a letter used as a label: "A is 5." must not become "An is 5."
+_LABEL_NEXT = {"is", "and", "or", "at", "in", "on", "if", "equals"}
+
+
+def _plural(word: str) -> bool:
+    return word in _SINGULAR or (
+        len(word) > 2 and word.endswith("s") and word not in _NOT_PLURAL
+        and not word.endswith(("ss", "us", "is")))
+
+
+def _singular(word: str) -> str:
+    if word in _SINGULAR:
+        return _SINGULAR[word]
+    if word.endswith(("ches", "shes", "xes", "sses")):
+        return word[:-2]
+    return word[:-1]
+
+
+def _one(m) -> str:
+    first, second, third = m.group(1), m.group(2), m.group(3)
+    tail = f" {third}" if third else ""
+    if first in _ONE_VERB:
+        return "1 " + _ONE_VERB[first] + (f" {second}" if second else "") + tail
+    if first in _ADJECTIVES and second and _plural(second):
+        # "1 more chairs are added" -> "1 more chair is added"
+        return f"1 {first} {_singular(second)}" + (f" {_AGREE.get(third, third)}" if third else "")
+    if _plural(first):
+        rest = f" {_AGREE.get(second, second)}" if second else ""
+        return f"1 {_singular(first)}{rest}{tail}"
+    return m.group(0)
+
+
+def _vowel_number(digits: str) -> bool:
+    """Said with a vowel sound first: 8, 80-89, 800..., 11, 18, 11,000, 18,500."""
+    lead = digits.split(",")[0]
+    return digits[0] == "8" or (lead in ("11", "18") and (lead == digits or "," in digits))
+
+
+def _article(m) -> str:
+    a, word = m.group(1), m.group(2)
+    if word[0].isdigit():
+        if not _vowel_number(word.rstrip(",")):
+            return m.group(0)
+    elif word[0] not in "aeio" or word in ("one", "once") or (a == "A" and word in _LABEL_NEXT):
+        return m.group(0)
+    if a == "A":                  # only at the start of a sentence: "pattern A is" stays
+        before = m.string[:m.start()].rstrip()
+        if before and before[-1] not in ".!?:|\n\"“(":
+            return m.group(0)
+    return f"{a}n {word}"
+
+
+def tidy(text: str) -> str:
+    """Fix the grammar that random numbers break: '1 cubes' -> '1 cube',
+    'There are 1 dots' -> 'There is 1 dot', '1 eggs are left' -> '1 egg is
+    left', 'A apple' -> 'An apple'. The math is never touched."""
+    if not text:
+        return text
+    out = _THERE_ARE_1.sub(r"\1 is ", text)
+    out = _ONE.sub(_one, out)
+    return _ARTICLE.sub(_article, out)
+
+
 def render(template: str, env: dict, funcs) -> str:
     def slot(m):
         expr, _, style = m.group(1).partition("|")
@@ -649,6 +741,9 @@ def build(tpl: Template, topic_id: str, level: int, rng: random.Random) -> Quest
         d = questions._GENERATORS[tpl.generator](level, rng)
         if not isinstance(d["answer"], str):
             d["answer"] = Fraction(d["answer"])
+        for key in ("text", "hint", "explanation", "fact"):
+            if isinstance(d.get(key), str):
+                d[key] = tidy(d[key])
         return Question(topic=topic_id, tier=level, **d)
     funcs = _bind(rng)
     try:
@@ -689,14 +784,14 @@ def build(tpl: Template, topic_id: str, level: int, rng: random.Random) -> Quest
                 continue
             else:
                 value = Fraction(value)
-            wrong.append((value, render(message, env, funcs)))
+            wrong.append((value, tidy(render(message, env, funcs))))
         return Question(topic=topic_id, tier=level,
-                        text=render(tpl.text, env, funcs),
+                        text=tidy(render(tpl.text, env, funcs)),
                         answer=answer,
-                        hint=render(tpl.hint, env, funcs),
-                        explanation=render(tpl.explain, env, funcs),
+                        hint=tidy(render(tpl.hint, env, funcs)),
+                        explanation=tidy(render(tpl.explain, env, funcs)),
                         kind=tpl.kind, choices=choices, picture=picture,
-                        fact=render(tpl.fact, env, funcs) if tpl.fact else "",
+                        fact=tidy(render(tpl.fact, env, funcs)) if tpl.fact else "",
                         wrong=wrong)
     except CurriculumError as e:
         raise CurriculumError(f"{tpl.where_from}: {e}") from None

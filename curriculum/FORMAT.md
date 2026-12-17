@@ -81,7 +81,9 @@ grade) and `final = true` (it opens when the other five gems are won).
   sum). `task_topic` says which topic's level the task is made at and which
   topic's stats it counts for. `task_levels = [1, 3]` caps the task at those
   levels for grades where the full task is too hard. Leave `task` out for no
-  task in that region.
+  task in that region. In K and 1st grade, `coins` and `ledger` switch to a
+  gentle version by themselves (coin bags making a price within 20 with one
+  right pick; ledger sums within 20).
 - `game`: an optional game against one of the dragon's creatures. It takes
   the place of the region's last friendly riddle, so the quest keeps its
   length. The hero plays a whole match, and most moves come with a math step
@@ -324,6 +326,12 @@ Words: `word(n)` (`twelve`), `ordinal(n)` (`3rd`), `plural(n, "apple")`
 (`1234`), `expanded(n)` (`300 + 40 + 5`), `time(h, m)` (`3:05`),
 `compare(a, b)` (`<`, `>` or `=`), `yesno(ok)` (`Yes` / `No`), `str(x)`,
 `join(list, ", ")`, `factor_pairs(n)` (`1 × 18, 2 × 9, 3 × 6`).
+
+The text, hint, explanation and wrong-answer messages are tidied after the
+numbers are filled in: "1 apples" becomes "1 apple", "There are 1 ..."
+becomes "There is 1 ...", and "A apple" at the start of a sentence becomes
+"An apple". Answer choices are never changed, so `plural()` is still the clear
+way to write it.
 
 Also `x if test else y`, `and`, `or`, `not`, lists `[a, b, c]`, `list[i]` and
 `'text'` in quotes. Decimal numbers like `0.25` are read exactly (as 1/4).

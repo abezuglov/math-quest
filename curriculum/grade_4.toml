@@ -70,7 +70,7 @@ game_topic = "division"
 key    = "forest"
 name   = "Fraction Forest"
 gem    = "Gem of Parts"
-topics = ["fractions", "g4_decimals"]
+topics = ["fractions", "g4_decimals", "g4_frac_times"]
 task   = "shade"
 task_topic = "fractions"
 game   = "whole"
@@ -116,7 +116,7 @@ intro  = "The royal builders have stopped work. Without numbers they cannot meas
 key    = "peak"
 name   = "Dragon's Peak"
 gem    = "Gem of Wisdom"
-topics = ["two_step"]
+topics = ["two_step", "g4_patterns"]
 mix    = true
 final  = true
 task   = "ledger"
@@ -922,3 +922,109 @@ tip      = "Write the number in expanded form (hundreds + tens + ones). Share th
   answer  = "n // d + 1"
   hint    = "{n} ÷ {d} has a remainder. The students left over need a van too!"
   explain = "{n} ÷ {d} = {n // d} R {n % d}. The {n % d} left-over {'student needs' if n % d == 1 else 'students need'} one more van: {answer} vans."
+
+# ---------------------------------------------------------------------------
+# Added December 2026 (at the end, so old hero codes keep their levels).
+[[topic]]
+id       = "g4_frac_times"
+label    = "Fractions times whole numbers"
+standard = "4.NF.B.4"
+tip      = "3 × 2/5 means 3 groups of 2/5. Multiply the top number: 6/5. The bottom number stays the same."
+
+  [[topic.question]]
+  levels  = [1, 2]
+  vars    = { d = "choice([3, 4, 5, 6, 8, 10])", n = "randint(2, 9)" }
+  text    = "{n} × 1/{d} = ?/{d}"
+  answer  = "n"
+  hint    = "{n} groups of 1/{d} is {n} pieces, each 1/{d}."
+  explain = "{n} × 1/{d} = {n}/{d}."
+  picture = ["bars", "[[1, d]]"]
+
+  [[topic.question]]
+  levels  = [2, 3]
+  vars    = { d = "choice([3, 4, 5, 6, 8, 10, 12])", a = "randint(2, d - 1)", n = "randint(2, 6)" }
+  where   = "n + a != n * a"
+  text    = "{n} × {a}/{d} = ?/{d}"
+  answer  = "n * a"
+  hint    = "{n} groups of {a}/{d}: multiply the top number, {n} × {a}."
+  explain = "{n} × {a} = {n * a}, so {n} × {a}/{d} = {n * a}/{d}."
+  wrong   = [["n + a", "Not {n} + {a}. {n} groups of {a}/{d} is {n} × {a} pieces."]]
+
+  [[topic.question]]
+  levels  = [3, 4, 5]
+  kind    = "fraction"
+  vars    = { d = "choice([2, 3, 4, 5, 6, 8, 10, 12])", a = "randint(1, d - 1)", n = "randint(2, 9)", same = "n * a < d and gcd(n * a, d) == 1" }
+  text    = "{n} × {a}/{d} = ?"
+  answer  = "n * a / d"
+  hint    = "Multiply the top number by {n}. The bottom number stays {d}."
+  explain = "{n} × {a}/{d} = {n * a}/{d}{'' if same else ' = '}{[] if same else [answer]}."
+
+  [[topic.question]]
+  levels  = [4, 5]
+  kind    = "fraction"
+  vars    = { d = "choice([2, 3, 4, 8])", a = "randint(1, d - 1)", n = "randint(2, 8)", same = "n * a < d and gcd(n * a, d) == 1", t = "choice([['pancake', 'pancakes', 'cup of milk', 'cups of milk'], ['loaf', 'loaves', 'cup of flour', 'cups of flour'], ['bird feeder', 'bird feeders', 'pound of seeds', 'pounds of seeds']])" }
+  text    = "One {t[0]} needs {a}/{d} {t[2]}. How many {t[3]} do {n} {t[1]} need?"
+  answer  = "n * a / d"
+  hint    = "{n} groups of {a}/{d}: {n} × {a}/{d}."
+  explain = "{n} × {a}/{d} = {n * a}/{d}{'' if same else ' = '}{[] if same else [answer]} {t[3]}."
+
+  [[topic.question]]
+  levels  = [5]
+  kind    = "choice"
+  vars    = { d = "choice([3, 4, 5, 6, 8])", a = "randint(1, d - 1)", n = "randint(3, 9)", lo = "n * a // d" }
+  where   = "n * a % d != 0 and lo >= 1"
+  text    = "{n} × {a}/{d} is between which two whole numbers?"
+  answer  = "str(lo) + ' and ' + str(lo + 1)"
+  choices = ["str(lo - 1) + ' and ' + str(lo)", "str(lo) + ' and ' + str(lo + 1)", "str(lo + 1) + ' and ' + str(lo + 2)"]
+  shuffle = false
+  hint    = "Work out {n} × {a}/{d} = {n * a}/{d}. How many wholes is that?"
+  explain = "{n} × {a}/{d} = {n * a}/{d} = {n * a / d}, which is between {lo} and {lo + 1}."
+
+[[topic]]
+id       = "g4_patterns"
+label    = "Patterns and rules"
+standard = "4.OA.C.5"
+tip      = "Follow the rule one step at a time. To jump ahead, count the steps: the 10th number is 9 steps after the 1st."
+
+  [[topic.question]]
+  levels  = [1, 2, 3]
+  vars    = { d = "randint(2, 5 + 2 * L)", s = "randint(1, 20)" }
+  text    = "Rule: add {d}. Start at {s}. What is the 5th number?"
+  answer  = "s + 4 * d"
+  hint    = "Write them down: {s}, {s + d}, … The 5th number is 4 steps after {s}."
+  explain = "{s}, {s + d}, {s + 2 * d}, {s + 3 * d}, {answer}."
+
+  [[topic.question]]
+  levels  = [2, 3, 4, 5]
+  kind    = "choice"
+  vars    = { d = "randint(2, 9)", s = "randint(1, 30)" }
+  text    = "Rule: add {d}. Start at {s}. What is true about the numbers in this pattern?"
+  answer  = "'They take turns: odd, even, odd…' if d % 2 == 1 and s % 2 == 1 else 'They take turns: even, odd, even…' if d % 2 == 1 else 'They are all odd.' if s % 2 == 1 else 'They are all even.'"
+  choices = ["'They are all odd.' if s % 2 == 1 else 'They are all even.'", "'They take turns: odd, even, odd…' if s % 2 == 1 else 'They take turns: even, odd, even…'", "'They are all even.' if s % 2 == 1 else 'They are all odd.'"]
+  hint    = "Write the first few: {s}, {s + d}, {s + 2 * d}, {s + 3 * d}. Odd or even?"
+  explain = "{s}, {s + d}, {s + 2 * d}, {s + 3 * d}… {'Adding an even number keeps odd numbers odd and even numbers even.' if d % 2 == 0 else 'Adding an odd number switches between odd and even every step.'}"
+
+  [[topic.question]]
+  levels  = [3, 4, 5]
+  vars    = { m = "randint(2, 3)", s = "randint(1, 5)" }
+  text    = "Rule: multiply by {m}. Start at {s}. What is the 4th number?"
+  answer  = "s * m ** 3"
+  hint    = "Multiply by {m} three times: {s}, {s * m}, {s * m * m}, …"
+  explain = "{s}, {s * m}, {s * m * m}, {answer}."
+
+  [[topic.question]]
+  levels  = [4, 5]
+  vars    = { d = "randint(3, 12)", s = "randint(1, 25)", k = "randint(8, 12)" }
+  text    = "Rule: add {d}. Start at {s}. What is the {k|ordinal} number?"
+  answer  = "s + (k - 1) * d"
+  hint    = "The {k|ordinal} number is {k - 1} steps after the start: {s} + {k - 1} × {d}."
+  explain = "{k - 1} × {d} = {(k - 1) * d}, and {s} + {(k - 1) * d} = {answer}."
+  wrong   = [["s + k * d", "That is one step too many. The 1st number is the start, so the {k|ordinal} number is only {k - 1} steps after it."]]
+
+  [[topic.question]]
+  levels  = [5]
+  vars    = { d = "randint(3, 9)", s = "randint(6 * d, 120)" }
+  text    = "Rule: subtract {d}. Start at {s}. What is the 6th number?"
+  answer  = "s - 5 * d"
+  hint    = "The 6th number is 5 steps after the start. Take away {d} five times."
+  explain = "5 × {d} = {5 * d}, and {s} − {5 * d} = {answer}."

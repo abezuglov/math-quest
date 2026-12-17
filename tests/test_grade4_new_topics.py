@@ -24,7 +24,8 @@ def every_question(topic_id, n=80):
 
 def test_both_topics_are_on_the_map_and_added_at_the_end():
     g = cu.grade("4")
-    assert list(g.topics)[-2:] == ["g4_times_table", "g4_div_place"]
+    order = list(g.topics)
+    assert order[-4:-2] == ["g4_times_table", "g4_div_place"]   # later topics follow
     by_key = {r["key"]: r["topics"] for r in g.regions}
     assert "g4_times_table" in by_key["mines"]
     assert "g4_div_place" in by_key["docks"]

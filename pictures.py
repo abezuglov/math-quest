@@ -5,6 +5,8 @@ light and dark themes.
 """
 from __future__ import annotations
 
+from html import escape
+
 INK = "#4b3621"
 PAPER = "#f4e7c5"
 CARD = "#fbf6e9"
@@ -196,6 +198,10 @@ def _cloud(x, y, s=1.0):
 
 
 def scene(key):
+    return _svg(720, 170, _scene_body(key), f"Picture of the {key}")
+
+
+def _scene_body(key, dragon_on_peak=True):
     sky, ground = _SKY[key]
     body = (f"<rect width='720' height='170' rx='16' fill='{sky}'/>"
             f"<circle cx='640' cy='42' r='22' fill='#ffd86b'/>"
@@ -214,8 +220,10 @@ def scene(key):
     elif key == "castle":
         body += _g(300, 96, 2.0, icon) + _g(540, 116, 1.0, icon_forest())
     else:
-        body += _g(250, 96, 2.2, icon) + dragon(500, 96, 1.0, **ZERIX)
-    return _svg(720, 170, body, f"Picture of the {key}")
+        body += _g(250, 96, 2.2, icon)
+        if dragon_on_peak:
+            body += dragon(500, 96, 1.0, **ZERIX)
+    return body
 
 
 def story_art(which):
@@ -247,6 +255,213 @@ def story_art(which):
                                                  (610, 62, 24, "#3fa45b", "9"), (214, 100, 20, "#9460d6", "1/2"),
                                                  (648, 110, 22, "#f0a52c", "100")]))
     return _svg(720, 190, body, "Story picture")
+
+
+# --------------------------------------------------------------------------
+# Cutscenes: short animated pictures (CSS animation inside the SVG). Each one
+# plays once when it appears and then holds its last frame. When the computer
+# is set to reduce motion, only that last frame is shown.
+# --------------------------------------------------------------------------
+_CUT_CSS = (".mq .a{transform-box:fill-box;transform-origin:center;}"
+            "@media (prefers-reduced-motion: reduce){.mq *{animation-duration:1ms !important;"
+            "animation-delay:0s !important;animation-iteration-count:1 !important;}}")
+_NUM_COLORS = ["#e2544a", "#3d8fd6", "#3fa45b", "#9460d6", "#f0a52c", "#d6457c"]
+
+
+def _emoji(x, y, size, text, anim=""):
+    style = f"class='a' style='animation:{anim}' " if anim else ""
+    return (f"<text {style}x='{x}' y='{y}' font-size='{size}' text-anchor='middle' "
+            f"dominant-baseline='middle'>{escape(str(text))}</text>")
+
+
+def _diamond(color, r=22):
+    return (f"<circle r='{r * 1.6:.0f}' fill='{color}' opacity='.25'/>"
+            f"<path d='M0 {-r} L{r * .8:.1f} 0 L0 {r} L{-r * .8:.1f} 0 Z' fill='{color}' "
+            f"stroke='{INK}' stroke-width='2'/>"
+            f"<path d='M0 {-r} L{r * .3:.1f} 0 L0 {r} M{-r * .8:.1f} 0 H{r * .8:.1f}' "
+            f"stroke='#fff' stroke-width='1.5' opacity='.6' fill='none'/>"
+            f"<path d='M{-r * .35:.1f} {-r * .2:.1f} L0 {-r * .62:.1f}' stroke='#fff' "
+            f"stroke-width='3' stroke-linecap='round'/>")
+
+
+def _banner(text, y, delay, width=420):
+    return (f"<g transform='translate(360 {y})'><g class='a banner' style='animation:mq-banner .7s "
+            f"ease-out {delay}s both'>"
+            f"<rect x='{-width / 2}' y='-19' width='{width}' height='38' rx='19' fill='#fffaf0' "
+            f"stroke='#c9a43a' stroke-width='3'/>"
+            f"<text y='1' text-anchor='middle' dominant-baseline='middle' {FONT} font-size='19' "
+            f"font-weight='bold' fill='{INK}'>{escape(text)}</text></g></g>"
+            "<style>@keyframes mq-banner{0%{opacity:0;transform:translateY(-24px) scale(.8)}"
+            "100%{opacity:1;transform:none}}</style>")
+
+
+def _flying_numbers(start, targets, first_delay, step=.13, fall=False):
+    """Numbers flying from `start` (or falling from the sky) to their places."""
+    out, css = "", ""
+    sx, sy = start
+    for i, (text, x, y) in enumerate(targets):
+        color = _NUM_COLORS[i % len(_NUM_COLORS)]
+        dx, dy = (0, -y - 30) if fall else (sx - x, sy - y)
+        css += (f"@keyframes mq-n{i}{{0%{{opacity:0;transform:translate({dx}px,{dy}px) scale(.4)}}"
+                f"20%{{opacity:1}}100%{{opacity:1;transform:none}}}}")
+        out += (f"<text x='{x}' y='{y}' text-anchor='middle' {FONT} font-size='{18 + i % 3 * 3}' "
+                f"font-weight='bold' fill='{color}' stroke='#fff' stroke-width='.8' "
+                f"class='a' style='animation:mq-n{i} 1.1s cubic-bezier(.2,.8,.3,1) {first_delay + i * step:.2f}s both'>"
+                f"{escape(text)}</text>")
+    return out + f"<style>{css}</style>"
+
+
+def gem_cutscene(key, gem, boss="👹", hero="🧒"):
+    """The cutscene after a region's gem is won: the boss shakes and runs off,
+    the gem rises and spins, light bursts out, the stolen numbers fly back
+    into the place, and the gem drops into the hero's hands."""
+    color = GEM_COLORS.get(key, "#f2d13a")
+    W, H = 720, 190
+    sky = _SKY.get(key, _SKY["peak"])[0]
+    gx, gy = 360, 70                       # where the gem hovers
+    bx, by = 585, 150                      # the boss
+    hx, hy = 120, 160                      # the hero
+    rays = "".join(f"<path d='M0 -34 L0 -74' stroke='{color}' stroke-width='5' "
+                   f"stroke-linecap='round' transform='rotate({a})'/>" for a in range(0, 360, 30))
+    puffs = "".join(f"<circle cx='{x}' cy='{y}' r='{r}' fill='#fff' stroke='#ccc'/>"
+                    for x, y, r in [(-20, 0, 16), (0, -12, 18), (20, 0, 16), (0, 10, 15), (-4, -2, 12)])
+    sparkles = "".join(
+        f"<path d='M{x} {y - 7} L{x + 2} {y - 2} L{x + 7} {y} L{x + 2} {y + 2} L{x} {y + 7} "
+        f"L{x - 2} {y + 2} L{x - 7} {y} L{x - 2} {y - 2} Z' fill='#ffd84d' stroke='{INK}' "
+        f"stroke-width='.8' class='a' style='animation:mq-twinkle 1.2s ease-in-out {5.3 + i * .25:.2f}s "
+        f"infinite alternate both'/>"
+        for i, (x, y) in enumerate([(hx - 44, hy - 66), (hx + 46, hy - 58), (hx + 6, hy - 92)]))
+    numbers = _flying_numbers((gx, gy), [("7", 70, 40), ("3", 175, 58), ("42", 245, 34),
+                                          ("½", 300, 98), ("9", 430, 100), ("100", 470, 36),
+                                          ("5", 535, 64), ("0", 610, 92), ("12", 680, 50),
+                                          ("+", 215, 104)], 2.7)
+    css = (_CUT_CSS +
+           f"@keyframes mq-boss{{0%{{transform:none}}8%{{transform:translateX(-7px)}}"
+           f"16%{{transform:translateX(7px)}}24%{{transform:translateX(-7px)}}"
+           f"32%{{transform:translateX(7px)}}42%{{transform:none;opacity:1}}"
+           f"100%{{transform:translate(230px,-80px) rotate(40deg) scale(.3);opacity:0}}}}"
+           "@keyframes mq-poof{0%{opacity:0;transform:scale(.2)}12%{opacity:.95}"
+           "100%{opacity:0;transform:scale(1.6)}}"
+           f"@keyframes mq-gem{{0%{{opacity:0;transform:translate({bx - gx}px,{by - gy - 10}px) scale(0)}}"
+           f"24%{{opacity:1;transform:translate({bx - gx}px,{by - gy - 10}px) scale(.6)}}"
+           f"44%{{transform:scale(1.3)}}76%{{transform:scale(1.3)}}"
+           f"100%{{opacity:1;transform:translate({hx - gx}px,{hy - gy - 62}px) scale(.75)}}}}"
+           "@keyframes mq-spin{0%,100%{transform:scaleX(1)}50%{transform:scaleX(-1)}}"
+           "@keyframes mq-rays{0%{opacity:0;transform:scale(.3) rotate(0)}25%{opacity:.9}"
+           "100%{opacity:0;transform:scale(1.7) rotate(40deg)}}"
+           "@keyframes mq-hop{0%,100%{transform:none}50%{transform:translateY(-24px)}}"
+           "@keyframes mq-twinkle{0%{opacity:0;transform:scale(.4)}100%{opacity:1;transform:scale(1.1)}}")
+    body = (f"<style>{css}</style>"
+            f"<rect width='{W}' height='{H}' rx='16' fill='{sky}'/>"
+            + _g(0, 20, 1, _scene_body(key, dragon_on_peak=False))
+            + _emoji(bx, by, 64, boss, "mq-boss 2s ease-in both")
+            + f"<g transform='translate({bx} {by})'><g class='a' style='animation:mq-poof .7s ease-out .9s both'>"
+              f"{puffs}</g></g>"
+            + f"<g transform='translate({gx} {gy})'><g class='a' style='animation:mq-rays 1.6s ease-out 2.3s both'>"
+              f"{rays}</g></g>"
+            + numbers
+            + _emoji(hx, hy, 54, hero, "mq-hop .45s ease-out 5.2s 2 both")
+            + f"<g transform='translate({gx} {gy})'><g class='a' style='animation:mq-gem 5.2s ease-in-out both'>"
+              f"<g class='a' style='animation:mq-spin .8s ease-in-out 1.3s 4 both'>{_diamond(color)}</g></g></g>"
+            + sparkles
+            + _banner(f"{gem} recovered!", 26, 5.4))
+    return _svg(W, H, f"<g class='mq'>{body}</g>", escape(f"{gem} recovered"))
+
+
+def finale_cutscene():
+    """The last cutscene: night turns to day over Arithmos, the numbers rain
+    back down, Zerix and Nilla fly in, and fireworks fill the sky."""
+    W, H = 720, 240
+    stars = "".join(f"<circle cx='{x}' cy='{y}' r='{r}' fill='#fff'/>"
+                    for x, y, r in [(60, 30, 1.6), (140, 70, 1.2), (220, 24, 1.8), (330, 50, 1.2),
+                                    (420, 22, 1.5), (520, 60, 1.3), (610, 28, 1.7), (680, 74, 1.2)])
+    hills = ("<path d='M0 180 Q120 150 240 172 T480 166 T720 170 V224 Q720 240 704 240 H16 "
+             "Q0 240 0 224 Z' fill='#7fb069'/>")
+    town = (_g(110, 178, 1.3, icon_village()) + _g(300, 176, 1.1, icon_castle())
+            + _g(470, 182, 1.0, icon_village()) + _g(630, 180, 1.2, icon_forest()))
+    bursts, css = "", ""
+    for i, (x, y, c, t) in enumerate([(150, 60, "#e2544a", 2.0), (560, 50, "#3d8fd6", 2.6),
+                                      (360, 40, "#f2d13a", 3.2), (250, 90, "#3fa45b", 3.9),
+                                      (470, 85, "#9460d6", 4.5)]):
+        sparks = "".join(f"<circle cx='0' cy='-30' r='3.5' fill='{c}' transform='rotate({a})'/>"
+                         for a in range(0, 360, 30))
+        bursts += (f"<g transform='translate({x} {y})'><g class='a' style='animation:mq-burst 1.3s ease-out "
+                   f"{t}s 3 both'>{sparks}</g></g>")
+    css = (_CUT_CSS +
+           "@keyframes mq-day{0%{opacity:0}100%{opacity:1}}"
+           "@keyframes mq-night{0%{opacity:1}100%{opacity:0}}"
+           "@keyframes mq-burst{0%{opacity:0;transform:scale(.1)}10%{opacity:1}"
+           "100%{opacity:0;transform:scale(1.8)}}"
+           "@keyframes mq-fly1{0%{transform:translate(-460px,-60px)}100%{transform:none}}"
+           "@keyframes mq-fly2{0%{transform:translate(-620px,-20px)}100%{transform:none}}"
+           "@keyframes mq-bob{0%,100%{transform:none}50%{transform:translateY(-8px)}}")
+    zerix = dragon(330, 118, 1.15, **ZERIX)
+    nilla = dragon(470, 128, .7, flip=True, **NILLA)
+    body = (f"<style>{css}</style>"
+            "<defs><linearGradient id='mq-dawn' x1='0' y1='0' x2='0' y2='1'>"
+            "<stop offset='0' stop-color='#8fd0f5'/><stop offset='1' stop-color='#ffe7b3'/>"
+            "</linearGradient></defs>"
+            f"<rect width='{W}' height='{H}' rx='16' fill='#1d2b53'/>"
+            f"<rect width='{W}' height='{H}' rx='16' fill='url(#mq-dawn)' "
+            f"class='a' style='animation:mq-day 3s ease-in 2.5s both'/>"
+            f"<g class='a' style='animation:mq-night 2s ease-in 3s both'>{stars}</g>"
+            + bursts + hills + town
+            + _flying_numbers((360, -20), [("1", 70, 150), ("2", 150, 128), ("3", 205, 160),
+                                           ("10", 270, 140), ("½", 395, 150), ("7", 440, 126),
+                                           ("42", 520, 150), ("100", 585, 132), ("9", 660, 150)],
+                              1.0, step=.3, fall=True)
+            + f"<g class='a' style='animation:mq-fly1 2.4s cubic-bezier(.2,.8,.3,1) .3s both'>"
+              f"<g class='a' style='animation:mq-bob 1.6s ease-in-out 2.7s infinite'>{zerix}</g></g>"
+            + f"<g class='a' style='animation:mq-fly2 2.8s cubic-bezier(.2,.8,.3,1) .6s both'>"
+              f"<g class='a' style='animation:mq-bob 1.4s ease-in-out 3.4s infinite'>{nilla}</g></g>"
+            + _banner("Arithmos is safe!", 28, 5.6, width=300))
+    return _svg(W, H, f"<g class='mq'>{body}</g>", "Arithmos is safe")
+
+
+_FW_COLORS = ["#ff5a4e", "#ffd23f", "#4fc3f7", "#7ee081", "#c77dff", "#ff8fd8", "#ffa94d"]
+_FW_CSS = (
+    "<style>"
+    ".mq-fw{position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;"
+    "z-index:1000000;overflow:hidden;animation:mq-fw-end 1ms linear {end}s both;}"
+    "@keyframes mq-fw-end{to{visibility:hidden}}"
+    ".mq-fw-b{position:absolute;width:0;height:0;}"
+    ".mq-fw-r{position:absolute;left:-2px;top:0;width:4px;height:28px;border-radius:2px;"
+    "opacity:0;animation:mq-fw-up .7s ease-out both;}"
+    "@keyframes mq-fw-up{0%{opacity:0;transform:translateY(55vh)}8%{opacity:1}"
+    "100%{opacity:0;transform:translateY(0)}}"
+    ".mq-fw-s{position:absolute;left:0;top:0;width:0;height:0;}"
+    ".mq-fw-s span{position:absolute;left:-4px;top:-4px;width:8px;height:8px;border-radius:50%;"
+    "opacity:0;animation:mq-fw-boom 1.4s cubic-bezier(.15,.7,.3,1) both;}"
+    "@keyframes mq-fw-boom{0%{opacity:0;transform:translateY(0)}4%{opacity:1}70%{opacity:1}"
+    "100%{opacity:0;transform:translateY(-{reach}px) scale(.4)}}"
+    "@media (prefers-reduced-motion: reduce){.mq-fw{display:none}}"
+    "</style>")
+
+
+def fireworks(bursts=5, seed=0, reach=110) -> str:
+    """Fireworks over the whole page, as HTML and CSS (no script). Each burst
+    is a rocket that climbs, then 12 sparks that fly out and fade. It removes
+    itself when done, never catches a click, and is skipped when the computer
+    is set to reduce motion. `seed` makes each show different, so two shows in
+    a row are new page elements and both play."""
+    import random
+    rng = random.Random(seed)
+    shows, last = [], 0.0
+    for b in range(max(1, int(bursts))):
+        x, y = rng.randint(8, 92), rng.randint(10, 50)
+        go = b * .38 + rng.random() * .25
+        boom = go + .7
+        last = boom + 1.4
+        c = rng.choice(_FW_COLORS)
+        sparks = "".join(
+            f"<div class='mq-fw-s' style='transform:rotate({a}deg)'>"
+            f"<span style='background:{c};box-shadow:0 0 8px 2px {c};animation-delay:{boom:.2f}s'>"
+            f"</span></div>" for a in range(0, 360, 30))
+        shows.append(f"<div class='mq-fw-b' style='left:{x}%;top:{y}%'>"
+                      f"<div class='mq-fw-r' style='background:linear-gradient({c},transparent);"
+                      f"animation-delay:{go:.2f}s'></div>{sparks}</div>")
+    css = _FW_CSS.replace("{end}", f"{last + .2:.2f}").replace("{reach}", str(int(reach)))
+    return f"{css}<div class='mq-fw' data-show='{seed}' aria-hidden='true'>{''.join(shows)}</div>"
 
 
 # --------------------------------------------------------------------------
